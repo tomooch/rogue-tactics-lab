@@ -747,6 +747,12 @@ namespace RogueTactics.Tests
                 restored.LoadEncounter(2);
                 restored.RestoreBattle(saved);
                 Assert.That(restored.Advance().Plan.Serialize(),Is.EqualTo(source.Advance().Plan.Serialize()));
+
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Assert.That(view.Session.Replay.CorrectionsLeft,Is.Zero);
+                Assert.That(view.Button("Retreat").gameObject.activeInHierarchy,Is.False);
+                Assert.That(view.Button("Interrupt").gameObject.activeInHierarchy,Is.False);
+                Assert.That(view.SafeRoot.Find("Boundary").GetComponent<Text>().text,Does.Contain("修正を使いました"));
             }
             finally
             {

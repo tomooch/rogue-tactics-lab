@@ -398,7 +398,8 @@ namespace RogueTactics.Presentation
                 else if(Session.EncounterCount>1 && Session.EncounterIndex==Session.EncounterCount-1 && terminalSeen && Session.Replay.State.Outcome==Outcome.Victory)boundary.text=Session.EncounterCount+"つの戦いを越えた！";
                 else if(GauntletRules && !Session.Started)boundary.text=(Session.EncounterIndex+1)+"戦目：モモの方針を選んで託す";
                 else if(CanRetreat && Paused)boundary.text="守護者が危険な床を予告した";
-                else if(GauntletRules && Session.Started && !terminalSeen)boundary.text="修正 残り"+Session.Replay.CorrectionsLeft+"回・任意に指示できる";
+                else if(GauntletRules && Session.Started && !terminalSeen)
+                    boundary.text=Session.Replay.CorrectionsLeft>0?"修正 残り1回・任意に指示できる":"修正を使いました · 仲間を見守る";
             }
         }
     }
