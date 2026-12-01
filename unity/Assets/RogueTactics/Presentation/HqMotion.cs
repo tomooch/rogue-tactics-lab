@@ -1,16 +1,44 @@
 using System.Collections;
 using RogueTactics.Core.G1;
+using RogueTactics.Presentation.Sfx;
 using UnityEngine;
 
 namespace RogueTactics.Presentation
 {
     public sealed partial class MobileG1View
     {
+        private HqSfx sfx;
+
+        private void BuildSoundEffects()
+        {
+            if(FindFirstObjectByType<AudioListener>()==null)FieldCamera.gameObject.AddComponent<AudioListener>();
+            sfx=FieldCamera.gameObject.AddComponent<HqSfx>();
+            sfx.Build();
+        }
+
+        private void PlayWindupSound(BattleEvent e)
+        {
+            if(sfx==null || ActiveBattlePlaybackRate==2)return;
+            var actor=Session.Replay.State.Find(e.Actor)?.Role??Role.Enemy;
+            if(BattleCues.Windup(e.Kind,actor) is Cue cue)sfx.Play(cue,battle:true);
+        }
+
+        private void PlayImpactSound(BattleEvent e)
+        {
+            if(sfx==null)return;
+            sfx.SetBattlePaused(Paused);
+            var actor=Session.Replay.State.Find(e.Actor)?.Role??Role.Enemy;
+            var enemyTarget=Session.Replay.State.Find(e.Target)?.Enemy==true;
+            if(BattleCues.Impact(e,actor,enemyTarget,BattlePlaybackRate==2) is Cue cue)sfx.Play(cue,battle:true);
+            if(e.Kind==EventKind.Counter)sfx.PlayCounterAccent();
+            if(e.Relic!="")sfx.Play(Cue.RelicProc,battle:true);
+        }
+
         private IEnumerator PresentEvent(BattleEvent e)
         {
             while(Paused)yield return null;
             if(e.Relic!=""){flashingRelic=e.Relic;relicFlashUntil=Time.unscaledTime+.3f;}
-            if(!EventMotion){Display(e);Refresh();PopEventNumber(e);yield return PresentationDelay(e.Kind==EventKind.Action?.22f:.42f);yield break;}
+            if(!EventMotion){PlayWindupSound(e);Display(e);PlayImpactSound(e);Refresh();PopEventNumber(e);yield return PresentationDelay(e.Kind==EventKind.Action?.22f:.42f);yield break;}
             // Every motion is caused by this queued Core event; visible state changes at the impact/end boundary.
             if(e.Kind==EventKind.Action)
             {
@@ -28,6 +56,7 @@ namespace RogueTactics.Presentation
             var targetPosition=hasTarget?targetRoot.position:Vector3.zero;
             // Long enough to read the wind-up; the event still lands exactly at the end of this tween.
             var duration=e.Kind==EventKind.Move?.52f:e.Kind==EventKind.Death?.72f:e.Kind==EventKind.Damage?.62f:e.Kind==EventKind.Heal?.60f:e.Kind==EventKind.End?.2f:.50f;
+            PlayWindupSound(e);
             KickPoses(e,hasActor && hasTarget?original:targetPosition,targetPosition,duration);
             if(e.Kind==EventKind.Move && executingPlan.Why==IntentReason.Retreat)
                 vfx?.Retreat(original,World(Shown(e.Position)),TintOf(e.Actor));
@@ -54,7 +83,7 @@ namespace RogueTactics.Presentation
             }
             visualTweenActive=false;
             if(hasActor)actor.position=original;if(hasTarget){targetRoot.position=targetPosition;targetRoot.localScale=Vector3.one;}
-            Display(e);Refresh();PopEventNumber(e);
+            Display(e);PlayImpactSound(e);Refresh();PopEventNumber(e);
             LandPoses(e,hasActor && hasTarget?original:targetPosition,targetPosition);
             // Leave the reaction (recoil, flash, burst) on screen before the next event starts.
             if(e.Kind==EventKind.Damage || e.Kind==EventKind.Counter || e.Kind==EventKind.Heal || e.Kind==EventKind.Protect)yield return PresentationDelay(.26f);

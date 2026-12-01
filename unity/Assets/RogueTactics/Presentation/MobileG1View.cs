@@ -105,6 +105,7 @@ namespace RogueTactics.Presentation
                 battleStore=new BattleCheckpointStore(System.IO.Path.Combine(Application.persistentDataPath,"battle.json"));
             UseVictoryRecovery |= AutonomousProduct && Application.isMobilePlatform && !Application.isEditor;
             if(battleStore!=null)presentationSettings=battleStore.ReadSettings();
+            if(AutonomousProduct)BuildSoundEffects();
             RefreshPresentationSettings();
             RestoreBattleOnStartup();
             RefreshPreviousRoomRecord();
@@ -219,6 +220,7 @@ namespace RogueTactics.Presentation
             SampleFrame();
             if(!testViewport && (Screen.width!=screenW || Screen.height!=screenH || Screen.safeArea!=safeRect))ApplySafeArea(Screen.safeArea,Screen.width,Screen.height);
             ApplyKeyboardArea(UnityEngine.Rect.zero,Prediction.isFocused && TouchScreenKeyboard.isSupported);
+            sfx?.SetBattlePaused(Paused);
             if(Paused && floatUntil>Time.unscaledTime)floatUntil+=Time.unscaledDeltaTime;
             if(floatUntil>Time.unscaledTime)floating.rectTransform.anchoredPosition=new Vector2(12,-62);
             else floating.text="";
@@ -551,11 +553,12 @@ namespace RogueTactics.Presentation
         private void ProjectEncounter(bool clearEffects)
         {
             ShowDanger(Array.Empty<GridPosition>());
+            if(clearEffects)sfx?.StopBattle();
             RefreshPreviousRoomRecord();
             ClearAllFallen();SyncEnemyVisuals();if(clearEffects && vfx!=null)vfx.Clear();hitStop=0;actingId="";ClearRelation();frameIntervals.Clear();LastFrameReport=null;displayed.Clear();captions.Clear();dead.Clear();hp.Clear();positions.Clear();terminalSeen=false;shownStep=0;shownActor="";reaction="";foreach(var u in Session.Replay.State.Units){hp[u.Id]=u.Hp;positions[u.Id]=Shown(u.Position);}crisisActive=false;orderedActor="";orderedTarget="";instructionReceiptText="";interruptRequested=false;requestedInstructionAlly="";if(instructionOverlay!=null)instructionOverlay.gameObject.SetActive(false);
             ClearShownGuard();floating.text="";foreach(var b in badges.Values)b.alpha=1;
         }
-        private void StartBattle() {if(Session.Started || Busy || enteringEncounter)return;recoveredFloorSave=false;policyEditing=false;Prediction.DeactivateInputField();SetComparisonCamera(CameraPitch);Session.Start(Prediction.text);SaveSettledBattle();Auto=!DeveloperMode;Next();}
+        private void StartBattle() {if(Session.Started || Busy || enteringEncounter)return;recoveredFloorSave=false;policyEditing=false;Prediction.DeactivateInputField();SetComparisonCamera(CameraPitch);Session.Start(Prediction.text);sfx?.Play(Sfx.Cue.UiEntrust);SaveSettledBattle();Auto=!DeveloperMode;Next();}
         private void Next() {if(Busy || !Session.Started || Session.Replay.State.Outcome!=Outcome.Active)return;StartCoroutine(ResolveAndDisplay());}
         private void ToggleAuto()
         { if(IsExploring){ToggleFloorPause();return;}if(!Session.Started || terminalSeen)return;Auto=!Auto;Paused=!Auto;Refresh();if(Auto && !Busy)Next(); }
@@ -775,7 +778,7 @@ namespace RogueTactics.Presentation
         private Text Label(Transform parent,string name,string value,float x,float y,float w,float h,int size,TextAnchor anchor=TextAnchor.UpperLeft)
         {var t=Rect(parent,name,x,y,w,h).gameObject.AddComponent<Text>();t.font=JapaneseFont;t.fontSize=size;t.text=value;t.color=Ink;t.alignment=anchor;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;return t;}
         private void MakeButton(Transform parent,string id,string name,float x,float y,float w,float h,UnityEngine.Events.UnityAction action,int size)
-        {var r=Rect(parent,id,x,y,w,h);var i=r.gameObject.AddComponent<Image>();i.color=new Color(.12f,.24f,.26f);var b=r.gameObject.AddComponent<Button>();b.targetGraphic=i;b.onClick.AddListener(action);buttons[id]=b;Label(r,"Label",name,4,2,w-8,h-4,size,TextAnchor.MiddleCenter);}
+        {var r=Rect(parent,id,x,y,w,h);var i=r.gameObject.AddComponent<Image>();i.color=new Color(.12f,.24f,.26f);var b=r.gameObject.AddComponent<Button>();b.targetGraphic=i;b.onClick.AddListener(()=>{sfx?.Play(Sfx.Cue.UiTap);action();});buttons[id]=b;Label(r,"Label",name,4,2,w-8,h-4,size,TextAnchor.MiddleCenter);}
         private void OnDestroy(){if(knownPositionTexture!=null)Destroy(knownPositionTexture);if(contactTexture!=null)Destroy(contactTexture);if(runtimeProfile!=null)Destroy(runtimeProfile);if(fieldTarget!=null){fieldTarget.Release();Destroy(fieldTarget);}foreach(var m in materials)Destroy(m);foreach(var m in puppetMeshes)Destroy(m);}
     }
     // Draws only the supplied Presentation path; it never selects a gameplay target.

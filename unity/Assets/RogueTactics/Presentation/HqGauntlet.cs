@@ -275,6 +275,7 @@ namespace RogueTactics.Presentation
         {
             if(directedAlly=="" || directedEnemy=="" || Busy)return;
             Session.TargetOnce(directedAlly,directedEnemy);
+            sfx?.Play(Sfx.Cue.UiCorrect);
             SaveSettledBattle();
             orderedActor=directedAlly;orderedTarget=directedEnemy;
             instructionReceiptText=HeroName(orderedActor)+" → "+HeroName(orderedTarget)+" · 次の行動を待っています";
@@ -329,6 +330,7 @@ namespace RogueTactics.Presentation
         {
             if(!CanRetreat)return;
             Session.RetreatOnce();
+            sfx?.Play(Sfx.Cue.UiCorrect);
             SaveSettledBattle();
             Paused=false;Auto=true;Refresh();Next();
         }

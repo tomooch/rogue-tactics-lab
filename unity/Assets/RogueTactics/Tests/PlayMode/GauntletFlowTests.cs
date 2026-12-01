@@ -418,6 +418,47 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator SoundEffectVolumePersistsAndBattleUsesTheScaledCue()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Press(view,"Details");yield return null;
+                Press(view,"PresentationSettings");yield return null;
+                var control=view.SafeRoot.Find("Details panel/Sound effect volume/Control").GetComponent<Slider>();
+                Assert.That(control.gameObject.activeInHierarchy,Is.True);
+                Assert.That(control.value,Is.EqualTo(80));
+                control.value=33;
+                Assert.That(view.SafeRoot.Find("Details panel/Sound effect volume/Label").GetComponent<Text>().text,Does.EndWith("33"));
+
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Press(view,"Details");yield return null;
+                Press(view,"PresentationSettings");yield return null;
+                Assert.That(view.SafeRoot.Find("Details panel/Sound effect volume/Control").GetComponent<Slider>().value,Is.EqualTo(33));
+                Press(view,"Close");yield return null;
+                Press(view,"Start");
+                var sources=view.FieldCamera.GetComponents<AudioSource>();
+                Assert.That(sources.Length,Is.EqualTo(8));
+                Assert.That(sources.Any(source=>source.clip!=null && source.clip.name=="UiEntrust" && Mathf.Approximately(source.volume,.33f)),Is.True);
+                var deadline=Time.realtimeSinceStartup+10;
+                while(!sources.Any(source=>source.clip!=null && source.clip.name=="HitGuarded") && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(sources.Any(source=>source.clip!=null && source.clip.name=="HitGuarded" && Mathf.Approximately(source.volume,.33f)),Is.True);
+                Assert.That(view.DisplayedEvents.Any(e=>e.Kind==EventKind.Damage && (e.Tags&EventTags.Guarded)!=0),Is.True);
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DiskCheckpointRestoresPausedHudAndTerminalResult()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

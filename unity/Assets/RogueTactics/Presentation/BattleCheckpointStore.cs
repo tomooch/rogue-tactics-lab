@@ -81,6 +81,10 @@ namespace RogueTactics.Presentation
             // Zero follows the system default. One and two are explicit off and on.
             public int reduceMotion;
             public bool showPredictionMemo;
+            // Zero means a save written before the sound setting existed.
+            public int soundEffectLevel;
+            public int SoundEffectVolume=>soundEffectLevel is >=1 and <=101?soundEffectLevel-1:80;
+            public SavedSettings Copy()=>(SavedSettings)MemberwiseClone();
         }
 
         private string SettingsPath=>Path.Combine(Path.GetDirectoryName(path),"settings.json");

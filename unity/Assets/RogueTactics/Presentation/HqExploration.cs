@@ -227,6 +227,7 @@ namespace RogueTactics.Presentation
             var delay=option<0?rewardAltar.Decline():rewardAltar.Choose(option,PartyCenter());
             yield return new WaitForSecondsRealtime(delay);
             Session.ResolveReward(option<0?"":ExpeditionRelics[RewardOffset+option].Id);
+            if(option>=0)sfx?.Play(Sfx.Cue.RelicPick);
             ClearRewardAltar();
             Busy=false;
             travelMessage="通路の先に下り階段を探す";
@@ -454,6 +455,7 @@ namespace RogueTactics.Presentation
         private IEnumerator PresentSpringRecovery()
         {
             travelMessage="泉で体力を回復";
+            sfx?.Play(Sfx.Cue.Fountain);
             RefreshFloorUi();
             var actors=traveller.Party.Keys.ToArray();
             var times=floorSpring.Drink(vfx,actors.Select(id=>World(positions[id])).ToArray());

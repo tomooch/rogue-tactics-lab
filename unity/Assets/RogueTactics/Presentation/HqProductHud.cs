@@ -23,23 +23,22 @@ namespace RogueTactics.Presentation
         private int ActiveBattlePlaybackRate=>Session.Started && !IsExploring && !terminalSeen?BattlePlaybackRate:1;
         private float BattlePresentationDelta=>Time.unscaledDeltaTime*ActiveBattlePlaybackRate;
 
-        private void ToggleBattlePlaybackRate()
-            => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
-                {battleSpeed=BattlePlaybackRate==1?2:1,reduceMotion=presentationSettings.reduceMotion,showPredictionMemo=presentationSettings.showPredictionMemo});
+        private RectTransform soundVolumeRow;
+        private Slider soundVolumeSlider;
+        private Text soundVolumeLabel;
 
-        private void ToggleReducedMotion()
-            => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
-                {battleSpeed=BattlePlaybackRate,reduceMotion=ReducedMotion?1:2,showPredictionMemo=presentationSettings.showPredictionMemo});
+        private void ToggleBattlePlaybackRate()=>ApplyPresentationSettings(next=>next.battleSpeed=BattlePlaybackRate==1?2:1);
+        private void ToggleReducedMotion()=>ApplyPresentationSettings(next=>next.reduceMotion=ReducedMotion?1:2);
+        private void TogglePredictionMemo()=>ApplyPresentationSettings(next=>next.showPredictionMemo=!next.showPredictionMemo);
 
-        private void TogglePredictionMemo()
-            => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
-                {battleSpeed=BattlePlaybackRate,reduceMotion=presentationSettings.reduceMotion,showPredictionMemo=!presentationSettings.showPredictionMemo});
-
-        private void ApplyPresentationSettings(BattleCheckpointStore.SavedSettings next)
+        private void ApplyPresentationSettings(Action<BattleCheckpointStore.SavedSettings> change)
         {
+            var next=presentationSettings.Copy();
+            change(next);
             if(battleStore!=null && !battleStore.TryWriteSettings(next))
             {
                 modalText.text="表示設定を保存できませんでした。";
+                soundVolumeSlider.SetValueWithoutNotify(presentationSettings.SoundEffectVolume);
                 return;
             }
             presentationSettings=next;
@@ -56,6 +55,10 @@ namespace RogueTactics.Presentation
             buttons["BattleSpeed"].GetComponentInChildren<Text>().text="戦闘の再生 "+BattlePlaybackRate+"倍";
             buttons["ReduceMotion"].GetComponentInChildren<Text>().text=ReducedMotion?"演出を減らす 入":"演出を減らす 切";
             buttons["PredictionMemo"].GetComponentInChildren<Text>().text=presentationSettings.showPredictionMemo?"戦闘前に予想メモを表示 入":"戦闘前に予想メモを表示 切";
+            var volume=presentationSettings.SoundEffectVolume;
+            soundVolumeSlider.SetValueWithoutNotify(volume);
+            soundVolumeLabel.text="効果音 "+volume;
+            sfx?.SetVolume(volume/100f);
         }
 
 #if UNITY_IOS && !UNITY_EDITOR
@@ -139,11 +142,32 @@ namespace RogueTactics.Presentation
             MakeButton(modal,"BattleSpeed","戦闘の再生 1倍",18,480,162,48,ToggleBattlePlaybackRate,13);
             MakeButton(modal,"ReduceMotion","演出を減らす 切",18,535,162,48,ToggleReducedMotion,13);
             MakeButton(modal,"PredictionMemo","戦闘前に予想メモを表示 切",18,428,334,48,TogglePredictionMemo,13);
+            BuildSoundVolume();
             buttons["PredictionMemo"].gameObject.SetActive(false);
             buttons["BattleSpeed"].gameObject.SetActive(false);
             buttons["ReduceMotion"].gameObject.SetActive(false);
             MakeButton(modal,"Diagnostics","開発用コントロール",18,535,334,44,()=>{modalObject.SetActive(false);SetDeveloperMode(!DeveloperMode);},13);
         }
+        private void BuildSoundVolume()
+        {
+            soundVolumeRow=Rect(modal,"Sound effect volume",18,374,334,48);
+            soundVolumeRow.gameObject.SetActive(false);
+            soundVolumeLabel=Label(soundVolumeRow,"Label","効果音 80",6,0,96,48,13);
+            var control=Rect(soundVolumeRow,"Control",106,0,228,48);
+            var background=control.gameObject.AddComponent<Image>();background.color=new Color(.08f,.14f,.20f);
+            var track=Rect(control,"Slider track",0,0,0,0);
+            track.anchorMin=new Vector2(0,.5f);track.anchorMax=new Vector2(1,.5f);
+            track.offsetMin=new Vector2(14,-3);track.offsetMax=new Vector2(-14,3);
+            var line=track.gameObject.AddComponent<Image>();line.color=new Color(.41f,.54f,.66f);line.raycastTarget=false;
+            var thumb=Rect(track,"Slider thumb",0,0,22,22);
+            thumb.anchorMin=thumb.anchorMax=thumb.pivot=new Vector2(.5f,.5f);thumb.anchoredPosition=Vector2.zero;
+            var handle=thumb.gameObject.AddComponent<Image>();handle.color=Gold;
+            soundVolumeSlider=control.gameObject.AddComponent<Slider>();
+            soundVolumeSlider.targetGraphic=handle;soundVolumeSlider.handleRect=thumb;
+            soundVolumeSlider.maxValue=100;soundVolumeSlider.wholeNumbers=true;
+            soundVolumeSlider.onValueChanged.AddListener(value=>ApplyPresentationSettings(next=>next.soundEffectLevel=(int)value+1));
+        }
+
         private void LayoutProductHud(float w,float h,float fieldH)
         {
             roster.anchoredPosition=new Vector2(12,-(h-150));roster.sizeDelta=new Vector2(w-24,88);
@@ -172,10 +196,14 @@ namespace RogueTactics.Presentation
             buttons["BattleSpeed"].gameObject.SetActive(settingsVisible);
             buttons["ReduceMotion"].gameObject.SetActive(settingsVisible);
             buttons["PredictionMemo"].gameObject.SetActive(settingsVisible);
+            soundVolumeRow.gameObject.SetActive(settingsVisible);
             if(settingsVisible)
             {
                 var width=(w-64)/2;
-                detailsViewport.sizeDelta=new Vector2(w-56,height-283);
+                detailsViewport.sizeDelta=new Vector2(w-56,height-337);
+                soundVolumeRow.anchoredPosition=new Vector2(18,-(height-274));
+                soundVolumeRow.sizeDelta=new Vector2(w-56,48);
+                soundVolumeSlider.GetComponent<RectTransform>().sizeDelta=new Vector2(w-162,48);
                 ResizeButton("PredictionMemo",18,height-220,w-56);
                 ResizeButton("Effects",18,height-166,width);
                 ResizeButton("BattleSpeed",26+width,height-166,width);
