@@ -36,6 +36,12 @@ namespace RogueTactics.Presentation
             StyleReferenceButton("NewExpedition",HudSymbol.Compass,Gold);
             PrimaryFill("NewExpedition");
             buttons["NewExpedition"].gameObject.SetActive(false);
+            MakeButton(SafeRoot,"AbandonExpedition","遠征をやめる",0,0,104,48,AbandonExpedition,13);
+            StyleReferenceButton("AbandonExpedition",HudSymbol.Close,new Color(.62f,.74f,.84f));
+            buttons["AbandonExpedition"].gameObject.SetActive(false);
+            MakeButton(SafeRoot,"CancelAbandon","戻る",0,0,104,48,()=>{confirmAbandon=false;ExpeditionSaveError=false;Refresh();},13);
+            StyleReferenceButton("CancelAbandon",HudSymbol.Reset,new Color(.62f,.74f,.84f));
+            buttons["CancelAbandon"].gameObject.SetActive(false);
             MakeButton(modal,"RecordCompare","戦いの記録",218,6,134,48,()=>OpenDetails(true),13);
             MakeButton(modal,"RecordRetry","もう一度試す",190,570,162,48,()=>{CloseReferenceMemo();modalObject.SetActive(false);SyncReferenceModal();if(CanRetryFloor)RetryCurrentEncounter();else ResetBaseline();},13);
             StyleReferenceButton("RecordCompare",HudSymbol.Compare,Gold);
@@ -64,7 +70,7 @@ namespace RogueTactics.Presentation
                 (expandedKnownMap==null || !expandedKnownMap.gameObject.activeSelf);
             var canReview=Session.Trials.Count>0;
             buttons["RecordCompare"].gameObject.SetActive(record && !showingResults && canReview);
-            buttons["RecordRetry"].gameObject.SetActive(record && canReview);
+            buttons["RecordRetry"].gameObject.SetActive(record && canReview && !expeditionAbandoned);
             buttons["RecordCompare"].interactable=canReview && !Busy;
             buttons["RecordRetry"].interactable=canReview && !Busy;
             var w=SafeRoot.rect.width;var height=modal.rect.height;
@@ -82,7 +88,7 @@ namespace RogueTactics.Presentation
                 ReferenceText(headline,46,8,w-220,36,20,TextAnchor.MiddleLeft);
                 PositionReferenceAction("RecordCompare",w-172,6,134,"戦いの記録");
             }
-            if(record && canReview)
+            if(record && canReview && !expeditionAbandoned)
             {
                 var width=(w-64)/2;
                 ResizeButton("Close",18,height-58,width);
@@ -153,9 +159,19 @@ namespace RogueTactics.Presentation
             if(buttons.ContainsKey("RetryEncounter"))
             {
                 var showResultActions=AutonomousProduct && terminalSeen && !Busy && !IsExploring && !modalObject.activeSelf;
-                buttons["RetryEncounter"].gameObject.SetActive(showResultActions && !ExpeditionCleared);
-                buttons["NewExpedition"].gameObject.SetActive(showResultActions && ExpeditionCleared);
-                if(showResultActions && ExpeditionCleared)
+                var canStartFresh=ExpeditionCleared || expeditionAbandoned;
+                buttons["RetryEncounter"].gameObject.SetActive(showResultActions && !canStartFresh && !confirmAbandon);
+                buttons["AbandonExpedition"].gameObject.SetActive(CanAbandonExpedition);
+                buttons["CancelAbandon"].gameObject.SetActive(CanAbandonExpedition && confirmAbandon);
+                if(CanAbandonExpedition)
+                {
+                    var width=(SafeRoot.rect.width-30)/2;
+                    PositionReferenceAction("AbandonExpedition",12,SafeRoot.rect.height-112,width,
+                        confirmAbandon?"進行を消して終了":"遠征をやめる");
+                    if(confirmAbandon)PositionReferenceAction("CancelAbandon",18+width,SafeRoot.rect.height-112,width,"戻る");
+                }
+                buttons["NewExpedition"].gameObject.SetActive(showResultActions && canStartFresh);
+                if(showResultActions && canStartFresh)
                 {
                     PositionReferenceAction("NewExpedition",12,SafeRoot.rect.height-58,SafeRoot.rect.width-140,"新しい遠征");
                     CenterPrimaryAction("NewExpedition");
@@ -183,7 +199,7 @@ namespace RogueTactics.Presentation
                 if(!IsExploring)
                 {
                     var alive=CardOrder.Count(id=>!dead.Contains(id));
-                    SafeRoot.Find("Boundary").GetComponent<Text>().text=ExpeditionSaveError?"保存を更新できません。もう一度試してください":(ExpeditionCleared?"遠征踏破！":Session.Replay.State.Outcome==Outcome.Victory?"勝利":"戦闘終了")+"・"+alive+"人が生還";
+                    SafeRoot.Find("Boundary").GetComponent<Text>().text=ExpeditionSaveError?"保存を更新できません。もう一度試してください":(expeditionAbandoned?"遠征を終了しました":confirmAbandon?"現在の遠征を終了しますか？":ExpeditionCleared?"遠征踏破！":Session.Replay.State.Outcome==Outcome.Victory?"勝利":"戦闘終了")+"・"+alive+"人が生還";
                     eventCaption.gameObject.SetActive(false);eventBackdrop.gameObject.SetActive(false);
                     if(buttons.ContainsKey("Explore"))
                     {

@@ -79,7 +79,7 @@ namespace RogueTactics.Presentation
         }
         private void RetryCurrentEncounter()
         {
-            if(Busy || IsExploring || !terminalSeen)return;
+            if(Busy || IsExploring || !terminalSeen || expeditionAbandoned || confirmAbandon)return;
             if(CanRetryFloor){RetryFloor();return;}
             previousResultEncounter=Session.EncounterIndex;
             previousSurvivors=Session.Replay.State.Units.Count(u=>!u.Enemy && u.Alive);

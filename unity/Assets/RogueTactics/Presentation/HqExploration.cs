@@ -287,7 +287,7 @@ namespace RogueTactics.Presentation
             SaveSettledBattle();
         }
 
-        private bool CanRetryFloor=>UseVictoryRecovery && Session.CanRetryFloor &&
+        private bool CanRetryFloor=>!expeditionAbandoned && UseVictoryRecovery && Session.CanRetryFloor &&
             Session.Replay.State.Outcome==Outcome.Defeat;
 
         private void RetryFloor()
@@ -314,9 +314,29 @@ namespace RogueTactics.Presentation
         private bool ExpeditionCleared=>Session.FloorNumber==5 && NextEncounter==Session.EncounterCount &&
             Session.Replay.State.Outcome==Outcome.Victory;
 
+        private bool expeditionAbandoned,confirmAbandon;
+        private bool CanAbandonExpedition=>AutonomousProduct && terminalSeen && !Busy && !IsExploring &&
+            !modalObject.activeSelf && !expeditionAbandoned && Session.Replay.State.Outcome==Outcome.Defeat;
+
+        private void AbandonExpedition()
+        {
+            if(!CanAbandonExpedition)return;
+            if(!confirmAbandon){confirmAbandon=true;Refresh();return;}
+            if(battleStore!=null && !battleStore.TryClear())
+            {
+                ExpeditionSaveError=true;
+                Refresh();
+                return;
+            }
+            expeditionAbandoned=true;
+            confirmAbandon=false;
+            ExpeditionSaveError=false;
+            Refresh();
+        }
+
         private void BeginNewExpedition()
         {
-            if(!ExpeditionCleared || !terminalSeen || Busy || IsExploring || modalObject.activeSelf)return;
+            if((!ExpeditionCleared && !expeditionAbandoned) || !terminalSeen || Busy || IsExploring || modalObject.activeSelf)return;
             if(battleStore!=null && !battleStore.TryClear())
             {
                 ExpeditionSaveError=true;
@@ -325,8 +345,10 @@ namespace RogueTactics.Presentation
             }
 
             ExpeditionSaveError=false;
+            expeditionAbandoned=false;
+            confirmAbandon=false;
             floorScenery.gameObject.SetActive(false);
-            Destroy(floorScenery.gameObject);
+            if(floorScenery!=firstFloorScenery)Destroy(floorScenery.gameObject);
             floorSpring=null;
             firstFloorRuins.SetActive(true);
             floorScenery=firstFloorScenery;

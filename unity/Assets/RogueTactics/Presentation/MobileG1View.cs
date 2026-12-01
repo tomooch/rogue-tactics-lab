@@ -446,7 +446,7 @@ namespace RogueTactics.Presentation
 
         private void SaveSettledBattle()
         {
-            if(battleStore==null || (!Session.Started && Session.FloorNumber==1) || Busy || visualTweenActive)return;
+            if(battleStore==null || expeditionAbandoned || (!Session.Started && Session.FloorNumber==1) || Busy || visualTweenActive)return;
             if(!battleStore.TryWrite(Session.CaptureBattle(IsExploring?traveller.Capture():null)))
                 SafeRoot.Find("Boundary").GetComponent<Text>().text="戦闘を保存できませんでした";
         }

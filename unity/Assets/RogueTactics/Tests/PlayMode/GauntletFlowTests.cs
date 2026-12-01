@@ -596,6 +596,24 @@ namespace RogueTactics.Tests
                 Assert.That(store.Read(out var saved),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
                 Assert.That(saved.EncounterIndex,Is.Zero);
                 Assert.That(saved.EntryHealth,Is.EqualTo(initial));
+
+                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Press(view,"AbandonExpedition");
+                yield return null;
+                Press(view,"CancelAbandon");
+                Assert.That(store.Read(out _),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                yield return null;
+                Press(view,"AbandonExpedition");
+                yield return null;
+                Press(view,"AbandonExpedition");
+                view.SendMessage("OnApplicationPause",true);
+                Assert.That(store.Read(out _),Is.EqualTo(BattleCheckpointReadStatus.Missing));
+                Assert.That(File.ReadAllText(Path.Combine(folder,"records.json")),Does.Contain("Defeat"));
+                yield return null;
+                Press(view,"NewExpedition");
+                Assert.That(view.Session.FloorNumber,Is.EqualTo(1));
+                Assert.That(view.Session.Relic,Is.Empty);
             }
             finally
             {
