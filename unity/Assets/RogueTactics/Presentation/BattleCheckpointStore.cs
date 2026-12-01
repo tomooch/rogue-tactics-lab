@@ -77,6 +77,7 @@ namespace RogueTactics.Presentation
         {
             public string when,room,note,outcome,hp,hash,attempt;
             public int rules,floor,policy,corrected,survivors,steps;
+            public string[] board;
         }
 
         [Serializable]
@@ -103,6 +104,16 @@ namespace RogueTactics.Presentation
             catch(Exception error) when(IsFileAccessError(error) || error is ArgumentException) { return false; }
         }
 
+        internal static string[] CaptureRoomBoard(EncounterState room)
+        {
+            var board=new char[room.Height][];
+            for(var row=0;row<board.Length;row++)
+                board[row]=Enumerable.Repeat('.',room.Width).ToArray();
+            foreach(var unit in room.Units)
+                board[room.Height-1-unit.Position.Y][unit.Position.X]=unit.Id[0];
+            return board.Select(row=>new string(row)).ToArray();
+        }
+
         internal bool TryRecord(MobileG1Session session)
         {
             var replay=session.Replay;
@@ -115,7 +126,7 @@ namespace RogueTactics.Presentation
                 attempt=session.AttemptId,rules=HistoryRules,room=session.RoomId,floor=session.FloorNumber,
                 policy=(int)replay.InitialPreference,corrected=replay.CorrectionsLeft==0?1:0,
                 note=trial.Prediction,outcome=trial.Outcome.ToString(),survivors=trial.Alive,
-                hp=trial.Hp,steps=trial.Actions,hash=trial.Hash
+                hp=trial.Hp,steps=trial.Actions,hash=trial.Hash,board=CaptureRoomBoard(session.EntryState)
             };
             return TryWriteJson(HistoryPath,JsonUtility.ToJson(new SavedHistory
             {format=1,items=new[]{entry}.Concat(previous.Take(HistoryLimit-1)).ToArray()}));

@@ -566,6 +566,47 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator HistoryUsesTheLatestMatchingRoomAndPagesTheRecord()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                var matching="{\"rules\":3,\"room\":\"G0\",\"floor\":1,\"policy\":1,\"outcome\":\"Victory\",\"note\":\"橋を守る\"}";
+                var other="{\"rules\":3,\"room\":\"R01\",\"floor\":2,\"policy\":0,\"outcome\":\"Victory\",\"note\":\"別の部屋\"}";
+                var oldRule="{\"rules\":2,\"room\":\"G0\",\"floor\":1,\"policy\":0,\"outcome\":\"Defeat\",\"note\":\"昔の予想\"}";
+                File.WriteAllText(Path.Combine(folder,"records.json"),"{\"format\":1,\"items\":["+
+                    string.Join(",",new[]{other,matching}.Concat(Enumerable.Repeat(other,8)).Concat(new[]{oldRule}))+"]}");
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                var summary=view.SafeRoot.Find("Boundary").GetComponent<Text>().text;
+                Assert.That(summary,Does.Contain("勝利"));
+                Assert.That(summary,Does.Contain("橋を守る"));
+                Assert.That(summary,Does.Not.Contain("別の部屋"));
+                Press(view,"Details");
+                yield return null;
+                string Journal()=>view.SafeRoot.GetComponentsInChildren<Text>()
+                    .Single(label=>label.text.Contains("戦闘履歴（新しい順）")).text;
+                Assert.That(Journal(),Does.Contain("1 / 2"));
+                Assert.That(Journal(),Does.Contain("初期配置"));
+                Press(view,"RecordDown");
+                yield return null;
+                Assert.That(Journal(),Does.Contain("2 / 2"));
+                Assert.That(Journal(),Does.Contain("昔の規則での記録"));
+                Assert.That(Journal(),Does.Not.Contain("初期配置"));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator GuardianVictoryCanStartANewExpedition()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
@@ -603,6 +644,7 @@ namespace RogueTactics.Tests
                 Press(view,"Details");
                 var history=view.SafeRoot.GetComponentsInChildren<Text>()
                     .Single(label=>label.text.Contains("戦闘履歴（新しい順）")).text;
+                Assert.That(history,Does.Contain("・・Ｘ・Ｙ"));
                 Assert.That(history.Split(new[]{"予想：守護者の予想"},System.StringSplitOptions.None).Length,Is.EqualTo(2));
                 yield return null;
                 Press(view,"Close");

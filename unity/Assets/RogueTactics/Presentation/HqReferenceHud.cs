@@ -149,6 +149,7 @@ namespace RogueTactics.Presentation
         }
         private void PageRecord(int direction)
         {
+            if(ChangeHistoryPage(direction))return;
             Canvas.ForceUpdateCanvases();
             var scroll=detailsViewport.GetComponent<ScrollRect>();
             LayoutRebuilder.ForceRebuildLayoutImmediate(modalText.rectTransform);

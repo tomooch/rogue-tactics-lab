@@ -32,6 +32,7 @@ namespace RogueTactics.Presentation
         private static readonly string[] ThirdFloorRooms={"R07","R02","R05"};
         private static readonly string[] SecondFloorRooms={"R01","R04","R09"};
         private EncounterState entryState;
+        internal EncounterState EntryState=>entryState;
         private IReadOnlyDictionary<string,int> entryHealth;
         private BattleInput correction;
         public Dictionary<Preference, MobileTrial> Trials { get; } = new Dictionary<Preference, MobileTrial>();
@@ -85,6 +86,17 @@ namespace RogueTactics.Presentation
                 throw new ArgumentException("Relic is unavailable on this floor",nameof(relic));
             if(relic!="")Relic=BattleRules.WithRelic(Relic==""?relic:Relic+","+relic).Relic;
             RewardResolved=true;
+        }
+
+        internal static EncounterState FindHistoryRoom(int floor,string roomId)
+        {
+            var session=new MobileG1Session(floor);
+            for(var index=0;index<session.EncounterCount;index++)
+            {
+                session.LoadEncounter(index);
+                if(session.RoomId==roomId)return session.EntryState;
+            }
+            return null;
         }
 
         public void LoadEncounter(int index) => LoadEncounter(index,null);

@@ -8,6 +8,10 @@ namespace RogueTactics.Presentation
     public sealed partial class MobileG1View
     {
         private Text optionalMemoCaption;
+        private string previousRoomSummary;
+        private BattleCheckpointStore.HistoryEntry[] journalEntries;
+        private const int HistoryPageSize=10;
+        private int historyPage;
         private RectTransform terminalTransportReserve;
         private Text terminalTransportResult;
         private bool AutonomousProduct=>HqWorld && ExplorationEnabled && !DeveloperMode;
@@ -104,13 +108,44 @@ namespace RogueTactics.Presentation
             }
             if(record)
             {
-                var overflow=modalText.preferredHeight>detailsViewport.rect.height+1;
+                var paged=!showingResults && HasHistoryPages;
+                var overflow=paged || modalText.preferredHeight>detailsViewport.rect.height+1;
                 buttons["RecordUp"].gameObject.SetActive(overflow);
                 buttons["RecordDown"].gameObject.SetActive(overflow);
+                buttons["RecordUp"].GetComponentInChildren<Text>().text=paged?"前へ":"上へ";
+                buttons["RecordDown"].GetComponentInChildren<Text>().text=paged?"次へ":"下へ";
+                buttons["RecordUp"].interactable=!paged || historyPage>0;
+                buttons["RecordDown"].interactable=!paged || (historyPage+1)*HistoryPageSize<journalEntries.Length;
                 ResizeButton("RecordUp",18,height-112,52);ResizeButton("RecordDown",76,height-112,52);
                 if(!showingResults)PositionReferenceAction("PresentationSettings",overflow?134:18,height-112,overflow?w-172:w-56,"表示設定");
             }
         }
+        private bool HasHistoryPages=>journalEntries!=null && journalEntries.Length>HistoryPageSize;
+
+        private bool ChangeHistoryPage(int direction)
+        {
+            if(!AutonomousProduct || !NormalJournal || !HasHistoryPages)return false;
+            historyPage=Mathf.Clamp(historyPage+direction,0,(journalEntries.Length-1)/HistoryPageSize);
+            DescribeAutonomousRecord(false);
+            LayoutDetails();
+            detailsViewport.GetComponent<ScrollRect>().verticalNormalizedPosition=1;
+            return true;
+        }
+
+        private void RefreshPreviousRoomRecord()
+        {
+            previousRoomSummary=null;
+            if(!AutonomousProduct || battleStore==null || Session.Started ||
+                !battleStore.TryReadHistory(out var entries))return;
+            var entry=entries.FirstOrDefault(item=>item.floor==Session.FloorNumber && item.room==Session.RoomId);
+            if(entry==null)return;
+            var note=(entry.note??"").Replace("\r"," ").Replace("\n"," ").Trim();
+            if(note.Length>9)note=note.Substring(0,8)+"…";
+            var label=entry.rules==BattleCheckpointStore.HistoryRules?"前回":"旧規則";
+            previousRoomSummary=label+" "+PolicyLabels[(Preference)entry.policy].Short+" · "+HistoryOutcome(entry)+
+                (note.Length==0?"":" · 予想 "+note);
+        }
+
         private void RefreshAutonomousHud()
         {
             if(terminalTransportReserve!=null)
@@ -134,8 +169,8 @@ namespace RogueTactics.Presentation
             if(!RecordMemoVisible)Prediction.gameObject.SetActive(false);
             if(!Session.Started)
             {
-                SafeRoot.Find("Boundary").GetComponent<Text>().text=Session.FloorNumber==2 && Session.EncounterIndex==0?
-                    "モモが新しい戦い方を覚えた":"仲間は自動で戦う・方針はモモから";
+                SafeRoot.Find("Boundary").GetComponent<Text>().text=previousRoomSummary ?? (Session.FloorNumber==2 && Session.EncounterIndex==0?
+                    "モモが新しい戦い方を覚えた":"仲間は自動で戦う・方針はモモから");
                 PositionReferenceAction("Start",12,0,SafeRoot.rect.width-24,"仲間に任せて戦う");
                 CenterPrimaryAction("Start");
                 if(policyEditing){setup.sizeDelta=new Vector2(SafeRoot.rect.width,104);setup.anchoredPosition=new Vector2(0,270);}
@@ -173,16 +208,46 @@ namespace RogueTactics.Presentation
             if(battleStore!=null)historyWriteFailed=!battleStore.TryRecord(Session);
         }
 
+        private void OpenSavedHistory()
+        {
+            historyPage=0;
+            journalEntries=null;
+            if(battleStore!=null && battleStore.TryReadHistory(out var entries))journalEntries=entries;
+        }
+
+        private static string HistoryOutcome(BattleCheckpointStore.HistoryEntry entry)
+            => entry.outcome switch
+            {
+                nameof(Outcome.Victory) => "勝利",
+                nameof(Outcome.Defeat) => "敗北",
+                _ => "戦闘終了"
+            };
+
+        private static string DescribeRoomBoard(BattleCheckpointStore.HistoryEntry entry)
+        {
+            var rows=entry.board;
+            if(rows==null)
+            {
+                var room=MobileG1Session.FindHistoryRoom(entry.floor,entry.room);
+                if(room!=null)rows=BattleCheckpointStore.CaptureRoomBoard(room);
+            }
+            if(rows==null || rows.Length!=5 || rows.Any(row=>row==null || row.Length!=5))return "";
+            return "\n初期配置　A–D 仲間 / X–Z 敵\n"+string.Join("\n",rows.Select(row=>
+                string.Concat(row.Select(cell=>cell>='A' && cell<='Z'?(char)('Ａ'+cell-'A'):'・'))));
+        }
+
         private string DescribeSavedHistory()
         {
             if(battleStore==null)return "";
-            if(!battleStore.TryReadHistory(out var entries))return "\n\n戦闘履歴を読み込めませんでした。";
+            if(journalEntries==null)return "\n\n戦闘履歴を読み込めませんでした。";
             var warning=historyWriteFailed?"\n\n直近の戦闘履歴を保存できませんでした。":"";
-            if(entries.Length==0)return warning;
-            return warning+"\n\n戦闘履歴（新しい順）\n"+string.Join("\n\n",entries.Select(entry=>
+            if(journalEntries.Length==0)return warning;
+            var page=HasHistoryPages?"  "+(historyPage+1)+" / "+((journalEntries.Length-1)/HistoryPageSize+1):"";
+            return warning+"\n\n戦闘履歴（新しい順）"+page+"\n"+string.Join("\n\n",
+                journalEntries.Skip(historyPage*HistoryPageSize).Take(HistoryPageSize).Select(entry=>
                 entry.floor+"階 · "+entry.room+" · "+PolicyLabels[(Preference)entry.policy].Action+
-                " · "+(entry.outcome==nameof(Outcome.Victory)?"勝利":"戦闘終了")+" · "+entry.survivors+"人生還"+
-                (entry.rules==BattleCheckpointStore.HistoryRules?"":"\n昔の規則での記録")+
+                " · "+HistoryOutcome(entry)+" · "+entry.survivors+"人生還"+
+                (entry.rules==BattleCheckpointStore.HistoryRules?DescribeRoomBoard(entry):"\n昔の規則での記録")+
                 (string.IsNullOrWhiteSpace(entry.note)?"":"\n予想："+entry.note)));
         }
 

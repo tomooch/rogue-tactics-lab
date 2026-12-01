@@ -105,6 +105,8 @@ namespace RogueTactics.Presentation
                 battleStore=new BattleCheckpointStore(System.IO.Path.Combine(Application.persistentDataPath,"battle.json"));
             UseVictoryRecovery |= AutonomousProduct && Application.isMobilePlatform && !Application.isEditor;
             RestoreBattleOnStartup();
+            RefreshPreviousRoomRecord();
+            if(previousRoomSummary!=null)RefreshAutonomousHud();
         }
         private void Build()
         {
@@ -526,6 +528,7 @@ namespace RogueTactics.Presentation
         private void ProjectEncounter(bool clearEffects)
         {
             ShowDanger(Array.Empty<GridPosition>());
+            RefreshPreviousRoomRecord();
             ClearAllFallen();SyncEnemyVisuals();if(clearEffects && vfx!=null)vfx.Clear();hitStop=0;actingId="";ClearRelation();frameIntervals.Clear();LastFrameReport=null;displayed.Clear();captions.Clear();dead.Clear();hp.Clear();positions.Clear();terminalSeen=false;shownStep=0;shownActor="";reaction="";foreach(var u in Session.Replay.State.Units){hp[u.Id]=u.Hp;positions[u.Id]=Shown(u.Position);}crisisActive=false;orderedActor="";orderedTarget="";instructionReceiptText="";interruptRequested=false;requestedInstructionAlly="";if(instructionOverlay!=null)instructionOverlay.gameObject.SetActive(false);
             ClearShownGuard();floating.text="";foreach(var b in badges.Values)b.alpha=1;
         }
@@ -684,6 +687,7 @@ namespace RogueTactics.Presentation
                     (captions.Count==0?"":"\n\n見た出来事\n"+string.Join("\n",captions.Skip(Mathf.Max(0,captions.Count-6))))+
                     "\n\n仲間に戦いを託す\nモモの方針を選び、予想を残して戦闘開始。仲間は自分で動きます。どちらの方針も同じ初期状態から試せます。\n\n仲間の動き\nシロ：生きて被弾すると、隣の敵へ反撃2。\nモモ：隣のシロを守ると被害を3軽減。もう一つの方針では近くの敵へ攻めます。\nガル：シロと同じ敵に隣接すると攻撃に2追加。\nミャル：体力が4以上減った生存仲間を、距離2以内で4回復。初回は2回分。\n\n戦いを見比べる\n終わったら予想と結果を比べ、同じ戦闘を別の方針で試せます。\n\n遺跡を探索する\n見えている床や通路を選ぶと仲間が進みます。地図や記録を開いた戦い・移動は停止し、閉じた後に再開できます。";
             }
+            if(AutonomousProduct && !trials)OpenSavedHistory();
             DescribeAutonomousRecord(trials);
             if(Session.Started && !terminalSeen){Auto=false;Paused=true;Refresh();}
             LayoutDetails();modalObject.SetActive(true);modalObject.transform.SetAsLastSibling();detailsViewport.GetComponent<ScrollRect>().verticalNormalizedPosition=1;
