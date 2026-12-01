@@ -573,14 +573,22 @@ namespace RogueTactics.Tests
             var source=new MobileG1Session(5);
             source.LoadEncounter(2);
             source.Select(Preference.DirectAttack);
-            source.Start("");
+            source.Start("守護者の予想");
             while(source.Replay.State.Outcome==Outcome.Active)source.Advance();
             Assert.That(source.Replay.State.Outcome,Is.EqualTo(Outcome.Victory));
             var target=new RenderTexture(390,844,24);
             MobileG1View view=null;
             try
             {
-                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                var beforeVictory=new BattleCheckpoint(2,Preference.DirectAttack,source.Replay.State.Step-1,
+                    source.Prediction,null,floorNumber:5);
+                Assert.That(store.TryWrite(beforeVictory),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Press(view,"Play");
+                var deadline=Time.realtimeSinceStartup+12;
+                while(view.Busy && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(view.Session.Replay.State.Outcome,Is.EqualTo(Outcome.Victory));
+                yield return null;
                 yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
                 Assert.That(view.Button("Explore").gameObject.activeInHierarchy,Is.False);
                 Press(view,"NewExpedition");
@@ -590,6 +598,14 @@ namespace RogueTactics.Tests
                 Assert.That(view.Session.Replay.State.Serialize(),Is.EqualTo(Fixture.Baseline().Serialize()));
                 Assert.That(store.Read(out _),Is.EqualTo(BattleCheckpointReadStatus.Missing));
                 Assert.That(GameObject.Find("HQ Sky Ruins Environment"),Is.Not.Null);
+                yield return null;
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Press(view,"Details");
+                var history=view.SafeRoot.GetComponentsInChildren<Text>()
+                    .Single(label=>label.text.Contains("戦闘履歴（新しい順）")).text;
+                Assert.That(history.Split(new[]{"予想：守護者の予想"},System.StringSplitOptions.None).Length,Is.EqualTo(2));
+                yield return null;
+                Press(view,"Close");
                 yield return null;
                 Press(view,"Start");
                 Assert.That(view.Session.Replay.State.Step,Is.EqualTo(1));

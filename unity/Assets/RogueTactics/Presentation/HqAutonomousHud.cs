@@ -167,6 +167,25 @@ namespace RogueTactics.Presentation
             }
             LayoutAutonomousJournal();RefreshEventShelf();
         }
+        private bool historyWriteFailed;
+        private void RecordFinishedBattle()
+        {
+            if(battleStore!=null)historyWriteFailed=!battleStore.TryRecord(Session);
+        }
+
+        private string DescribeSavedHistory()
+        {
+            if(battleStore==null)return "";
+            if(!battleStore.TryReadHistory(out var entries))return "\n\n戦闘履歴を読み込めませんでした。";
+            var warning=historyWriteFailed?"\n\n直近の戦闘履歴を保存できませんでした。":"";
+            if(entries.Length==0)return warning;
+            return warning+"\n\n戦闘履歴（新しい順）\n"+string.Join("\n\n",entries.Select(entry=>
+                entry.floor+"階 · "+entry.room+" · "+PolicyLabels[(Preference)entry.policy].Action+
+                " · "+(entry.outcome==nameof(Outcome.Victory)?"勝利":"戦闘終了")+" · "+entry.survivors+"人生還"+
+                (entry.rules==BattleCheckpointStore.HistoryRules?"":"\n昔の規則での記録")+
+                (string.IsNullOrWhiteSpace(entry.note)?"":"\n予想："+entry.note)));
+        }
+
         private void DescribeAutonomousRecord(bool trials)
         {
             if(!AutonomousProduct)return;
@@ -184,7 +203,7 @@ namespace RogueTactics.Presentation
                 headline.text="旅の記録";
                 modalText.text="モモの方針："+PolicyLabels[Session.Preference].Action+
                     (!Session.Started || string.IsNullOrWhiteSpace(Prediction.text)?"":"\nメモ："+Prediction.text)+
-                    (captions.Count==0?"\n\n仲間の動きや、気になった出来事をここで見返せます。":"\n\n見た出来事\n"+string.Join("\n",captions.Skip(Mathf.Max(0,captions.Count-6))));
+                    (captions.Count==0?"\n\n仲間の動きや、気になった出来事をここで見返せます。":"\n\n見た出来事\n"+string.Join("\n",captions.Skip(Mathf.Max(0,captions.Count-6))))+DescribeSavedHistory();
             }
         }
     }

@@ -13,9 +13,18 @@ namespace RogueTactics.Presentation
         public Replay Replay { get; private set; }
         public Preference Preference { get; private set; }
         public bool Started { get; private set; }
+        internal string AttemptId { get; private set; } = "";
         public string Prediction { get; private set; } = "";
         public int EncounterIndex { get; private set; }
         public int EncounterCount { get; }
+        public string RoomId => FloorNumber switch
+        {
+            1 => "G"+EncounterIndex,
+            2 => SecondFloorRooms[EncounterIndex],
+            3 => ThirdFloorRooms[EncounterIndex],
+            4 => FourthFloorRooms[EncounterIndex],
+            _ => EncounterIndex==0?"R03":EncounterIndex==1?"R11":"守護者"
+        };
         public int FloorNumber { get; }
         public string Relic { get; private set; } = "";
         public bool RewardResolved { get; private set; }
@@ -52,6 +61,7 @@ namespace RogueTactics.Presentation
             if(FloorNumber>=2 && FloorNumber<=4){RewardResolved=false;Relic=entryState.RuleSet.Relic;}
             Replay=new Replay(entryState,Preference);
             Started=false;
+            AttemptId="";
             Prediction="";
             correction=null;
         }
@@ -114,7 +124,7 @@ namespace RogueTactics.Presentation
         public BattleCheckpoint CaptureBattle(FloorCheckpoint floor=null)
         {
             if(!Started && FloorNumber==1)throw new InvalidOperationException("Start first");
-            return new BattleCheckpoint(EncounterIndex,Replay.InitialPreference,Replay.State.Step,Prediction,correction,floor,entryHealth,FloorNumber,Started,Relic,RewardResolved);
+            return new BattleCheckpoint(EncounterIndex,Replay.InitialPreference,Replay.State.Step,Prediction,correction,floor,entryHealth,FloorNumber,Started,Relic,RewardResolved,AttemptId);
         }
 
         public void RestoreBattle(BattleCheckpoint checkpoint)
@@ -141,12 +151,14 @@ namespace RogueTactics.Presentation
             Prediction=checkpoint.Prediction;
             correction=checkpoint.Input;
             Started=checkpoint.Started;
+            AttemptId=checkpoint.AttemptId;
+            if(Started && restored.State.Outcome==Outcome.Active && AttemptId=="")AttemptId=Guid.NewGuid().ToString("N");
             if(restored.State.Outcome!=Outcome.Active)
                 Trials[restored.InitialPreference]=new MobileTrial(restored,Prediction);
         }
 
         public void Start(string prediction)
-        { if(Started) throw new InvalidOperationException("Already started"); Prediction=prediction??""; Started=true; }
+        { if(Started) throw new InvalidOperationException("Already started"); Prediction=prediction??""; AttemptId=Guid.NewGuid().ToString("N"); Started=true; }
         public ResolvedStep Advance()
         {
             if(!Started) throw new InvalidOperationException("Start first");
@@ -199,12 +211,13 @@ namespace RogueTactics.Presentation
         public bool Started { get; }
         public string Relic { get; }
         public bool RewardResolved { get; }
+        internal string AttemptId { get; }
         public string EntryRelic => FloorNumber<3?"":string.Join(",",Relic.Split(',').Where(id=>RelicFloor(id)<FloorNumber));
         private static int RelicFloor(string id)
             => id==BattleRules.DawnDew || id==BattleRules.PilgrimBell?4:
                 id==BattleRules.PetalCrest || id==BattleRules.RingOfAccord?3:2;
 
-        public BattleCheckpoint(int encounterIndex,Preference initialPreference,int steps,string prediction,BattleInput input,FloorCheckpoint floor=null,IReadOnlyDictionary<string,int> entryHealth=null,int floorNumber=1,bool started=true,string relic="",bool rewardResolved=false)
+        public BattleCheckpoint(int encounterIndex,Preference initialPreference,int steps,string prediction,BattleInput input,FloorCheckpoint floor=null,IReadOnlyDictionary<string,int> entryHealth=null,int floorNumber=1,bool started=true,string relic="",bool rewardResolved=false,string attemptId="")
         {
             if(steps<0 || steps>Rules.ActionLimit)throw new ArgumentOutOfRangeException(nameof(steps));
             if(input!=null && (input.At<0 || input.At>steps))throw new ArgumentException("The correction must be within the saved battle",nameof(input));
@@ -219,6 +232,9 @@ namespace RogueTactics.Presentation
                 (RelicFloor(id)==floorNumber && !rewardResolved)))
                 throw new ArgumentException("Relic is unavailable before the floor reward");
             RewardResolved=rewardResolved;
+            if(attemptId!="" && (!started || !Guid.TryParseExact(attemptId,"N",out _)))
+                throw new ArgumentException("Invalid battle attempt",nameof(attemptId));
+            AttemptId=attemptId;
             FloorNumber=floorNumber;
             Started=started;
             EncounterIndex=encounterIndex;

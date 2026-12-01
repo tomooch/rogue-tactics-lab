@@ -17,6 +17,9 @@ namespace RogueTactics.Presentation
         private const int FixedBattleRules = 1;
         private const int CarriedHealthRules = 2;
         private readonly string path;
+        private string HistoryPath=>Path.Combine(Path.GetDirectoryName(path),"records.json");
+        private const int HistoryLimit=200;
+        internal const int HistoryRules=3;
 
         public BattleCheckpointStore(string path)
         {
@@ -34,6 +37,7 @@ namespace RogueTactics.Presentation
                 room=checkpoint.EncounterIndex,
                 floor=checkpoint.FloorNumber,
                 preparing=!checkpoint.Started,
+                attempt=checkpoint.AttemptId,
                 relic=checkpoint.Relic,
                 rewardResolved=checkpoint.RewardResolved,
                 policy=(int)checkpoint.InitialPreference,
@@ -43,11 +47,16 @@ namespace RogueTactics.Presentation
                 exploration=checkpoint.Floor==null?null:new SavedExploration(checkpoint.Floor),
                 inputs=checkpoint.Input==null?Array.Empty<SavedInput>():new[]{new SavedInput(checkpoint.Input)}
             };
+            return TryWriteJson(path,JsonUtility.ToJson(record));
+        }
+
+        private static bool TryWriteJson(string path,string json)
+        {
             var temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(temporary,JsonUtility.ToJson(record));
+                File.WriteAllText(temporary,json);
                 if(File.Exists(path))File.Replace(temporary,path,null);
                 else File.Move(temporary,path);
                 return true;
@@ -61,6 +70,55 @@ namespace RogueTactics.Presentation
                 try { File.Delete(temporary); }
                 catch(Exception error) when(IsFileAccessError(error)) { }
             }
+        }
+
+        [Serializable]
+        internal sealed class HistoryEntry
+        {
+            public string when,room,note,outcome,hp,hash,attempt;
+            public int rules,floor,policy,corrected,survivors,steps;
+        }
+
+        [Serializable]
+        private sealed class SavedHistory
+        {
+            public int format;
+            public HistoryEntry[] items;
+        }
+
+        internal bool TryReadHistory(out HistoryEntry[] entries)
+        {
+            entries=Array.Empty<HistoryEntry>();
+            try
+            {
+                var data=JsonUtility.FromJson<SavedHistory>(File.ReadAllText(HistoryPath));
+                if(data==null || data.format!=1 || data.items==null)return false;
+                entries=data.items.Where(e=>e!=null && e.floor>=1 && e.floor<=5 &&
+                    Enum.IsDefined(typeof(Preference),e.policy) && !string.IsNullOrEmpty(e.room))
+                    .Take(HistoryLimit).ToArray();
+                return true;
+            }
+            catch(FileNotFoundException) { return true; }
+            catch(DirectoryNotFoundException) { return true; }
+            catch(Exception error) when(IsFileAccessError(error) || error is ArgumentException) { return false; }
+        }
+
+        internal bool TryRecord(MobileG1Session session)
+        {
+            var replay=session.Replay;
+            if(replay.State.Outcome==Outcome.Active || !TryReadHistory(out var previous))return false;
+            if(session.AttemptId=="" || previous.Any(entry=>entry.attempt==session.AttemptId))return true;
+            var trial=new MobileTrial(replay,session.Prediction);
+            var entry=new HistoryEntry
+            {
+                when=DateTime.UtcNow.ToString("O",System.Globalization.CultureInfo.InvariantCulture),
+                attempt=session.AttemptId,rules=HistoryRules,room=session.RoomId,floor=session.FloorNumber,
+                policy=(int)replay.InitialPreference,corrected=replay.CorrectionsLeft==0?1:0,
+                note=trial.Prediction,outcome=trial.Outcome.ToString(),survivors=trial.Alive,
+                hp=trial.Hp,steps=trial.Actions,hash=trial.Hash
+            };
+            return TryWriteJson(HistoryPath,JsonUtility.ToJson(new SavedHistory
+            {format=1,items=new[]{entry}.Concat(previous.Take(HistoryLimit-1)).ToArray()}));
         }
 
         public BattleCheckpointReadStatus Read(out BattleCheckpoint checkpoint)
@@ -91,7 +149,7 @@ namespace RogueTactics.Presentation
                 }
                 checkpoint=new BattleCheckpoint(record.room,(Preference)record.policy,record.steps,record.note,input,record.exploring
                     ? (record.exploration ?? throw new ArgumentException("Missing saved exploration")).ToFloorCheckpoint()
-                    : null,health,record.floor,!record.preparing,record.relic??"",record.rewardResolved);
+                    : null,health,record.floor,!record.preparing,record.relic??"",record.rewardResolved,record.attempt??"");
                 return BattleCheckpointReadStatus.Loaded;
             }
             catch(ArgumentException)
@@ -128,6 +186,7 @@ namespace RogueTactics.Presentation
             public int room=-1;
             public int floor=1;
             public bool preparing;
+            public string attempt;
             public string relic;
             public bool rewardResolved;
             public int policy=-1;

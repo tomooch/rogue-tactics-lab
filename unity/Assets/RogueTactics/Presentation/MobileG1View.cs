@@ -433,6 +433,7 @@ namespace RogueTactics.Presentation
                         floorScenery.Reveal(floorMap,displayedKnown);
                     }
                     ApplyRestoredBattle();
+                    if(terminalSeen)RecordFinishedBattle();
                     if(restoredTravel!=null)EnterExploration(restoredTravel);
                     else if(floorMini!=null)floorMini.Configure(floorMap,displayedKnown,KnownMapActors());
                     return;
@@ -545,7 +546,7 @@ namespace RogueTactics.Presentation
             if(result.Plan.Kind==ActionKind.Telegraph && displayed.Count(e=>e.Kind==EventKind.Telegraph)==1)
             {Auto=false;Paused=true;}
             Busy=false;Refresh();SaveSettledBattle();
-            if(Session.Replay.State.Outcome!=Outcome.Active){Auto=false;FinishFrameReport();Debug.Log("MOBILE_G1_RESULT "+Session.Preference+" "+Session.Replay.Hash());}
+            if(Session.Replay.State.Outcome!=Outcome.Active){Auto=false;RecordFinishedBattle();FinishFrameReport();Debug.Log("MOBILE_G1_RESULT "+Session.Preference+" "+Session.Replay.Hash());}
             else if(interruptRequested)OpenInstruction();
             else if(Auto)Next();
         }
