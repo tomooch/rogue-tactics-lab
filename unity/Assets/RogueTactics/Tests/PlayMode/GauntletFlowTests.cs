@@ -1012,6 +1012,62 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator GuardianLaterWarningAcceptsRetreatWithoutAnAutomaticPause()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var source=new MobileG1Session(5);
+            source.LoadEncounter(2);
+            source.Select(Preference.DirectAttack);
+            source.Start("");
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                File.WriteAllText(Path.Combine(folder,"settings.json"),"{\"format\":1,\"battleSpeed\":2}");
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Press(view,"Play");
+                var deadline=Time.realtimeSinceStartup+15;
+                while((view.Busy || view.Auto) && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(view.Paused,Is.True);
+                Assert.That(view.DisplayedEvents.Count(e=>e.Kind==EventKind.Telegraph),Is.EqualTo(1));
+                Assert.That(view.Session.Replay.CorrectionsLeft,Is.EqualTo(1));
+                Press(view,"Play");
+
+                deadline=Time.realtimeSinceStartup+60;
+                while(view.DisplayedEvents.Count(e=>e.Kind==EventKind.Telegraph)<2 && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(view.DisplayedEvents.Count(e=>e.Kind==EventKind.Telegraph),Is.EqualTo(2));
+                yield return null;yield return null; // Let the newly shown button submit its on-screen graphics.
+                Assert.That(view.Auto && !view.Paused,Is.True,"A later warning does not stop the party automatically");
+                Assert.That(view.Busy,Is.True,"The warning appears before its presentation finishes");
+                Assert.That(view.Session.Replay.State.Telegraphed,Is.Not.Empty);
+                var step=view.Session.Replay.State.Step;
+                Press(view,"Retreat");
+                Assert.That(view.Session.Replay.CorrectionsLeft,Is.EqualTo(1),"A queued retreat waits for its current action to finish");
+                Assert.That(view.Button("Retreat").interactable,Is.False);
+
+                deadline=Time.realtimeSinceStartup+10;
+                while(view.Session.Replay.CorrectionsLeft>0 && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(view.Session.Replay.CorrectionsLeft,Is.Zero);
+                Assert.That(store.Read(out var saved),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                Assert.That(saved.Input.IsRetreat,Is.True);
+                Assert.That(saved.Input.At,Is.EqualTo(step));
+
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Assert.That(view.Session.Replay.CorrectionsLeft,Is.Zero);
+                Assert.That(view.Button("Retreat").gameObject.activeInHierarchy,Is.False);
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator FourthFloorDescentKeepsTheRelicAndLoadsTheCap()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

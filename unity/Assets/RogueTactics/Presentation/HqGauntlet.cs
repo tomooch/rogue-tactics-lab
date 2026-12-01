@@ -150,10 +150,11 @@ namespace RogueTactics.Presentation
         }
         public bool InstructionOpen=>instructionOverlay!=null && instructionOverlay.gameObject.activeSelf;
         private string requestedInstructionAlly="";
+        private bool retreatRequested;
         public void RequestInstruction()=>RequestInstructionForAlly("");
         private void RequestInstructionForAlly(string ally)
         {
-            if(!Session.Started || terminalSeen || IsExploring || Session.Replay.CorrectionsLeft<1 || InstructionOpen || interruptRequested)return;
+            if(!Session.Started || terminalSeen || IsExploring || Session.Replay.CorrectionsLeft<1 || InstructionOpen || interruptRequested || retreatRequested)return;
             requestedInstructionAlly=ally;interruptRequested=true;Auto=false;
             // Finish the already resolved action's presentation before exposing any new state.
             Paused=false;if(!Busy)OpenInstruction();Refresh();
@@ -323,18 +324,32 @@ namespace RogueTactics.Presentation
                 nextIntentMark.rectTransform.anchoredPosition=apex+new Vector2(-8,8);nextIntentMark.gameObject.SetActive(true);nextIntentMark.transform.SetAsLastSibling();
             }
         }
-        private bool CanRetreat=>Session.Started && !Busy && !IsExploring && !terminalSeen &&
-            Session.Replay.CorrectionsLeft>0 && Session.Replay.State.Telegraphed.Count>0 &&
-            !modalObject.activeSelf && !InstructionOpen;
+        private bool CanRetreat=>Session.Started && !IsExploring && !terminalSeen && guardianWarningShown &&
+            Session.Replay.State.Outcome==Outcome.Active && Session.Replay.CorrectionsLeft>0 &&
+            Session.Replay.State.Telegraphed.Count>0 && !modalObject.activeSelf && !InstructionOpen && !interruptRequested;
 
         private void RetreatFromWarning()
         {
-            if(!CanRetreat)return;
+            if(!CanRetreat || retreatRequested)return;
+            if(Busy)
+            {
+                retreatRequested=true;
+                Paused=false;
+                Refresh();
+                RefreshGauntletUi();
+                return;
+            }
+            CommitRetreat();
+            Refresh();SaveSettledBattle();Next();
+        }
+
+        private void CommitRetreat()
+        {
+            retreatRequested=false;
             Session.RetreatOnce();
             PlayHaptic();
             sfx?.Play(Sfx.Cue.UiCorrect);
-            SaveSettledBattle();
-            Paused=false;Auto=true;Refresh();Next();
+            Paused=false;Auto=true;
         }
 
         private void RefreshGauntletUi()
@@ -346,7 +361,7 @@ namespace RogueTactics.Presentation
             if(challenge.gameObject.activeSelf)PositionReferenceAction("Challenge",12,h-268,w-24,"守り手に挑む（"+(NextEncounter+1)+" / "+Session.EncounterCount+"戦目）");
             instructionOverlay.sizeDelta=SafeRoot.rect.size;
             LayoutInstructionSheet();
-            var canDirect=Session.Started && !terminalSeen && !IsExploring && !modalObject.activeSelf && Session.Replay.CorrectionsLeft>0;
+            var canDirect=Session.Started && !terminalSeen && !IsExploring && !modalObject.activeSelf && Session.Replay.CorrectionsLeft>0 && !retreatRequested;
             buttons["Interrupt"].gameObject.SetActive(canDirect);
             foreach(var id in CardOrder)
             {
@@ -356,7 +371,8 @@ namespace RogueTactics.Presentation
             }
 
             buttons["Retreat"].gameObject.SetActive(CanRetreat);
-            if(CanRetreat)PositionReferenceAction("Retreat",12,h-268,w-24,"危険な床から退く · 残り1回");
+            buttons["Retreat"].interactable=!retreatRequested;
+            if(CanRetreat)PositionReferenceAction("Retreat",12,h-268,w-24,retreatRequested?"いまの行動後に退きます":"危険な床から退く · 残り1回");
             PositionReferenceAction("Interrupt",12,h-(CanRetreat?322:268),w-24,interruptRequested?"行動が終わるのを待っています…":"指示する · 残り1回（顔からも）");
             buttons["Interrupt"].interactable=!interruptRequested;
             instructionReceipt.transform.parent.GetComponent<RectTransform>().anchoredPosition=new Vector2(12,-(h-268));

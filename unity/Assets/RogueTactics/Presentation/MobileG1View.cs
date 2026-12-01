@@ -538,8 +538,10 @@ namespace RogueTactics.Presentation
         }
 
         private Gfx.HqDangerTiles dangerTiles;
+        private bool guardianWarningShown;
         private void ShowDanger(IReadOnlyList<GridPosition> area)
         {
+            guardianWarningShown=area.Count>0;
             if(!HqWorld)return;
             if(dangerTiles==null && area.Count>0)dangerTiles=FieldCamera.gameObject.AddComponent<Gfx.HqDangerTiles>();
             if(area.Count==0)dangerTiles?.Clear();
@@ -553,6 +555,7 @@ namespace RogueTactics.Presentation
         private void ProjectEncounter(bool clearEffects)
         {
             ShowDanger(Array.Empty<GridPosition>());
+            retreatRequested=false;
             if(clearEffects)sfx?.StopBattle();
             RefreshPreviousRoomRecord();
             ClearAllFallen();SyncEnemyVisuals();if(clearEffects && vfx!=null)vfx.Clear();hitStop=0;actingId="";ClearRelation();frameIntervals.Clear();LastFrameReport=null;displayed.Clear();captions.Clear();dead.Clear();hp.Clear();positions.Clear();terminalSeen=false;shownStep=0;shownActor="";reaction="";foreach(var u in Session.Replay.State.Units){hp[u.Id]=u.Hp;positions[u.Id]=Shown(u.Position);}crisisActive=false;orderedActor="";orderedTarget="";instructionReceiptText="";interruptRequested=false;requestedInstructionAlly="";if(instructionOverlay!=null)instructionOverlay.gameObject.SetActive(false);
@@ -574,7 +577,9 @@ namespace RogueTactics.Presentation
             UpdateInstructionReceipt(result);
             if(result.Plan.Kind==ActionKind.Telegraph && displayed.Count(e=>e.Kind==EventKind.Telegraph)==1)
             {Auto=false;Paused=true;}
-            Busy=false;Refresh();SaveSettledBattle();
+            Busy=false;
+            if(retreatRequested)CommitRetreat();
+            Refresh();SaveSettledBattle();
             if(Session.Replay.State.Outcome!=Outcome.Active){Auto=false;RecordFinishedBattle();FinishFrameReport();Debug.Log("MOBILE_G1_RESULT "+Session.Preference+" "+Session.Replay.Hash());}
             else if(interruptRequested)OpenInstruction();
             else if(Auto)Next();
@@ -589,6 +594,7 @@ namespace RogueTactics.Presentation
             {
                 case EventKind.Telegraph:ShowDanger(e.Area);break;
                 case EventKind.Strike:
+                    guardianWarningShown=false;
                     dangerTiles?.Strike();
                     if(spirits.TryGetValue(e.Actor,out var guardian))guardian.Telegraphing=false;
                     break;
