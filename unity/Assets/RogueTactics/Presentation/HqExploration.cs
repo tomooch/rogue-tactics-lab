@@ -227,7 +227,7 @@ namespace RogueTactics.Presentation
             var delay=option<0?rewardAltar.Decline():rewardAltar.Choose(option,PartyCenter());
             yield return new WaitForSecondsRealtime(delay);
             Session.ResolveReward(option<0?"":ExpeditionRelics[RewardOffset+option].Id);
-            if(option>=0)sfx?.Play(Sfx.Cue.RelicPick);
+            if(option>=0){PlayHaptic();sfx?.Play(Sfx.Cue.RelicPick);}
             ClearRewardAltar();
             Busy=false;
             travelMessage="通路の先に下り階段を探す";

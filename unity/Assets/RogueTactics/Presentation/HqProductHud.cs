@@ -20,6 +20,7 @@ namespace RogueTactics.Presentation
         private BattleCheckpointStore.SavedSettings presentationSettings=new BattleCheckpointStore.SavedSettings();
         public int BattlePlaybackRate=>presentationSettings.battleSpeed;
         public bool ReducedMotion { get; private set; }
+        public bool HapticsEnabled=>!presentationSettings.hapticsDisabled;
         private int ActiveBattlePlaybackRate=>Session.Started && !IsExploring && !terminalSeen?BattlePlaybackRate:1;
         private float BattlePresentationDelta=>Time.unscaledDeltaTime*ActiveBattlePlaybackRate;
 
@@ -28,6 +29,7 @@ namespace RogueTactics.Presentation
         private void ToggleBattlePlaybackRate()=>ApplyPresentationSettings(next=>next.battleSpeed=BattlePlaybackRate==1?2:1);
         private void ToggleReducedMotion()=>ApplyPresentationSettings(next=>next.reduceMotion=ReducedMotion?1:2);
         private void TogglePredictionMemo()=>ApplyPresentationSettings(next=>next.showPredictionMemo=!next.showPredictionMemo);
+        private void ToggleHaptics()=>ApplyPresentationSettings(next=>next.hapticsDisabled=!next.hapticsDisabled);
 
         private void ApplyPresentationSettings(Action<BattleCheckpointStore.SavedSettings> change)
         {
@@ -54,6 +56,7 @@ namespace RogueTactics.Presentation
             buttons["BattleSpeed"].GetComponentInChildren<Text>().text="戦闘の再生 "+BattlePlaybackRate+"倍";
             buttons["ReduceMotion"].GetComponentInChildren<Text>().text=ReducedMotion?"演出を減らす 入":"演出を減らす 切";
             buttons["PredictionMemo"].GetComponentInChildren<Text>().text=presentationSettings.showPredictionMemo?"戦闘前に予想メモを表示 入":"戦闘前に予想メモを表示 切";
+            buttons["Haptics"].GetComponentInChildren<Text>().text=HapticsEnabled?"触覚 入":"触覚 切";
             var effects=presentationSettings.SoundEffectVolume;
             var ambience=presentationSettings.AmbientSoundVolume;
             soundVolume.Slider.SetValueWithoutNotify(effects);
@@ -147,6 +150,8 @@ namespace RogueTactics.Presentation
             MakeButton(modal,"PredictionMemo","戦闘前に予想メモを表示 切",18,428,334,48,TogglePredictionMemo,13);
             soundVolume=BuildVolumeControl("Sound effect volume",value=>ApplyPresentationSettings(next=>next.soundEffectLevel=(int)value+1));
             ambientVolume=BuildVolumeControl("Ambient sound volume",value=>ApplyPresentationSettings(next=>next.ambientSoundLevel=(int)value+1));
+            MakeButton(modal,"Haptics","触覚 入",18,266,334,48,ToggleHaptics,13);
+            buttons["Haptics"].gameObject.SetActive(false);
             buttons["PredictionMemo"].gameObject.SetActive(false);
             buttons["BattleSpeed"].gameObject.SetActive(false);
             buttons["ReduceMotion"].gameObject.SetActive(false);
@@ -201,12 +206,14 @@ namespace RogueTactics.Presentation
             buttons["BattleSpeed"].gameObject.SetActive(settingsVisible);
             buttons["ReduceMotion"].gameObject.SetActive(settingsVisible);
             buttons["PredictionMemo"].gameObject.SetActive(settingsVisible);
+            buttons["Haptics"].gameObject.SetActive(settingsVisible);
             soundVolume.Row.gameObject.SetActive(settingsVisible);
             ambientVolume.Row.gameObject.SetActive(settingsVisible);
             if(settingsVisible)
             {
                 var width=(w-64)/2;
-                detailsViewport.sizeDelta=new Vector2(w-56,Mathf.Max(0,height-391));
+                detailsViewport.sizeDelta=new Vector2(w-56,Mathf.Max(0,height-445));
+                ResizeButton("Haptics",18,height-382,w-56);
                 LayoutVolume(soundVolume.Row,soundVolume.Slider,w,height-328);
                 LayoutVolume(ambientVolume.Row,ambientVolume.Slider,w,height-274);
                 ResizeButton("PredictionMemo",18,height-220,w-56);

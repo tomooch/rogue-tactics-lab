@@ -81,6 +81,7 @@ namespace RogueTactics.Presentation
             // Zero follows the system default. One and two are explicit off and on.
             public int reduceMotion;
             public bool showPredictionMemo;
+            public bool hapticsDisabled;
             // Zero means a save written before the sound setting existed.
             public int soundEffectLevel;
             public int ambientSoundLevel;

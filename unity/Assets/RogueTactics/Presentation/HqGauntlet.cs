@@ -275,6 +275,7 @@ namespace RogueTactics.Presentation
         {
             if(directedAlly=="" || directedEnemy=="" || Busy)return;
             Session.TargetOnce(directedAlly,directedEnemy);
+            PlayHaptic();
             sfx?.Play(Sfx.Cue.UiCorrect);
             SaveSettledBattle();
             orderedActor=directedAlly;orderedTarget=directedEnemy;
@@ -330,6 +331,7 @@ namespace RogueTactics.Presentation
         {
             if(!CanRetreat)return;
             Session.RetreatOnce();
+            PlayHaptic();
             sfx?.Play(Sfx.Cue.UiCorrect);
             SaveSettledBattle();
             Paused=false;Auto=true;Refresh();Next();

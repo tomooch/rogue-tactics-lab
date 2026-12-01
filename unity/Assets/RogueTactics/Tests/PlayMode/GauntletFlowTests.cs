@@ -418,7 +418,7 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
-        public IEnumerator SoundEffectVolumePersistsAndBattleUsesTheScaledCue()
+        public IEnumerator SoundAndHapticsSettingsPersistAcrossBattleAndExploration()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
             var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
@@ -437,12 +437,18 @@ namespace RogueTactics.Tests
                 var ambient=view.SafeRoot.Find("Details panel/Ambient sound volume/Control").GetComponent<Slider>();
                 Assert.That(ambient.value,Is.EqualTo(60));
                 ambient.value=25;
+                Assert.That(view.HapticsEnabled,Is.True);
+                Press(view,"Haptics");
+                Assert.That(view.HapticsEnabled,Is.False);
+                Assert.That(view.Button("Haptics").transform.Find("Label").GetComponent<Text>().text,Does.EndWith("切"));
 
                 yield return ReopenSavedBattle(store,target,opened=>view=opened);
                 Press(view,"Details");yield return null;
                 Press(view,"PresentationSettings");yield return null;
                 Assert.That(view.SafeRoot.Find("Details panel/Sound effect volume/Control").GetComponent<Slider>().value,Is.EqualTo(33));
                 Assert.That(view.SafeRoot.Find("Details panel/Ambient sound volume/Control").GetComponent<Slider>().value,Is.EqualTo(25));
+                Assert.That(view.HapticsEnabled,Is.False);
+                Assert.That(view.Button("Haptics").transform.Find("Label").GetComponent<Text>().text,Does.EndWith("切"));
                 Press(view,"Close");yield return null;
                 Press(view,"Start");
                 var sources=view.FieldCamera.GetComponents<AudioSource>();

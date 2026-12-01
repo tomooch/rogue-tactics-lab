@@ -32,14 +32,46 @@ namespace RogueTactics.Presentation
             if(BattleCues.Windup(e.Kind,actor) is Cue cue)sfx.Play(cue,battle:true);
         }
 
-        private void PlayImpactSound(BattleEvent e)
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern void RogueTacticsPlayHaptic(int impact);
+#endif
+        private void PlayHaptic(bool impact=false)
         {
+            if(!AutonomousProduct || !HapticsEnabled)return;
+#if UNITY_IOS && !UNITY_EDITOR
+            RogueTacticsPlayHaptic(impact?1:0);
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity=player.GetStatic<AndroidJavaObject>("currentActivity");
+            if(activity==null)return;
+            activity.Call("runOnUiThread",new AndroidJavaRunnable(()=>PlayAndroidHaptic(impact)));
+#endif
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static void PlayAndroidHaptic(bool impact)
+        {
+            using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity=player.GetStatic<AndroidJavaObject>("currentActivity");
+            if(activity==null)return;
+            using var window=activity.Call<AndroidJavaObject>("getWindow");
+            using var view=window.Call<AndroidJavaObject>("getDecorView");
+            using var constants=new AndroidJavaClass("android.view.HapticFeedbackConstants");
+            view.Call<bool>("performHapticFeedback",constants.GetStatic<int>(impact?"CONTEXT_CLICK":"VIRTUAL_KEY"));
+        }
+#endif
+
+        private void PlayImpactFeedback(BattleEvent e)
+        {
+            var hit=e.Kind==EventKind.Damage || e.Kind==EventKind.Counter;
+            if(hit)PlayHaptic(impact:true);
             if(sfx==null)return;
             sfx.SetBattlePaused(Paused);
             var actor=Session.Replay.State.Find(e.Actor)?.Role??Role.Enemy;
             var enemyTarget=Session.Replay.State.Find(e.Target)?.Enemy==true;
             if(BattleCues.Impact(e,actor,enemyTarget,BattlePlaybackRate==2) is Cue cue)sfx.Play(cue,battle:true);
-            if(e.Kind==EventKind.Damage || e.Kind==EventKind.Counter)sfx.DuckOnImpact();
+            if(hit)sfx.DuckOnImpact();
             if(e.Kind==EventKind.Death && !enemyTarget)sfx.DuckOnAllyDown();
             if(e.Kind==EventKind.Counter)sfx.PlayCounterAccent();
             if(e.Relic!="")sfx.Play(Cue.RelicProc,battle:true);
@@ -49,7 +81,7 @@ namespace RogueTactics.Presentation
         {
             while(Paused)yield return null;
             if(e.Relic!=""){flashingRelic=e.Relic;relicFlashUntil=Time.unscaledTime+.3f;}
-            if(!EventMotion){PlayWindupSound(e);Display(e);PlayImpactSound(e);Refresh();PopEventNumber(e);yield return PresentationDelay(e.Kind==EventKind.Action?.22f:.42f);yield break;}
+            if(!EventMotion){PlayWindupSound(e);Display(e);PlayImpactFeedback(e);Refresh();PopEventNumber(e);yield return PresentationDelay(e.Kind==EventKind.Action?.22f:.42f);yield break;}
             // Every motion is caused by this queued Core event; visible state changes at the impact/end boundary.
             if(e.Kind==EventKind.Action)
             {
@@ -94,7 +126,7 @@ namespace RogueTactics.Presentation
             }
             visualTweenActive=false;
             if(hasActor)actor.position=original;if(hasTarget){targetRoot.position=targetPosition;targetRoot.localScale=Vector3.one;}
-            Display(e);PlayImpactSound(e);Refresh();PopEventNumber(e);
+            Display(e);PlayImpactFeedback(e);Refresh();PopEventNumber(e);
             LandPoses(e,hasActor && hasTarget?original:targetPosition,targetPosition);
             // Leave the reaction (recoil, flash, burst) on screen before the next event starts.
             if(e.Kind==EventKind.Damage || e.Kind==EventKind.Counter || e.Kind==EventKind.Heal || e.Kind==EventKind.Protect)yield return PresentationDelay(.26f);
