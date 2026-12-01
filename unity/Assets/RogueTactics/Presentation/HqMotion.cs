@@ -16,6 +16,15 @@ namespace RogueTactics.Presentation
             sfx.Build();
         }
 
+        private void UpdateSoundEffects()
+        {
+            if(sfx==null)return;
+            sfx.SetBattlePaused(Paused);
+            var inBattle=Session.Started && !terminalSeen;
+            var atWarning=Paused && !Busy && (CrisisPaused || Session.Replay.State.Telegraphed.Count>0);
+            sfx.SetBed(IsExploring?Bed.Exploration:inBattle?(atWarning?Bed.Crisis:Bed.Battle):Bed.Calm);
+        }
+
         private void PlayWindupSound(BattleEvent e)
         {
             if(sfx==null || ActiveBattlePlaybackRate==2)return;
@@ -30,6 +39,8 @@ namespace RogueTactics.Presentation
             var actor=Session.Replay.State.Find(e.Actor)?.Role??Role.Enemy;
             var enemyTarget=Session.Replay.State.Find(e.Target)?.Enemy==true;
             if(BattleCues.Impact(e,actor,enemyTarget,BattlePlaybackRate==2) is Cue cue)sfx.Play(cue,battle:true);
+            if(e.Kind==EventKind.Damage || e.Kind==EventKind.Counter)sfx.DuckOnImpact();
+            if(e.Kind==EventKind.Death && !enemyTarget)sfx.DuckOnAllyDown();
             if(e.Kind==EventKind.Counter)sfx.PlayCounterAccent();
             if(e.Relic!="")sfx.Play(Cue.RelicProc,battle:true);
         }

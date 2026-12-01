@@ -83,7 +83,9 @@ namespace RogueTactics.Presentation
             public bool showPredictionMemo;
             // Zero means a save written before the sound setting existed.
             public int soundEffectLevel;
+            public int ambientSoundLevel;
             public int SoundEffectVolume=>soundEffectLevel is >=1 and <=101?soundEffectLevel-1:80;
+            public int AmbientSoundVolume=>ambientSoundLevel is >=1 and <=101?ambientSoundLevel-1:60;
             public SavedSettings Copy()=>(SavedSettings)MemberwiseClone();
         }
 

@@ -220,7 +220,7 @@ namespace RogueTactics.Presentation
             SampleFrame();
             if(!testViewport && (Screen.width!=screenW || Screen.height!=screenH || Screen.safeArea!=safeRect))ApplySafeArea(Screen.safeArea,Screen.width,Screen.height);
             ApplyKeyboardArea(UnityEngine.Rect.zero,Prediction.isFocused && TouchScreenKeyboard.isSupported);
-            sfx?.SetBattlePaused(Paused);
+            UpdateSoundEffects();
             if(Paused && floatUntil>Time.unscaledTime)floatUntil+=Time.unscaledDeltaTime;
             if(floatUntil>Time.unscaledTime)floating.rectTransform.anchoredPosition=new Vector2(12,-62);
             else floating.text="";

@@ -434,11 +434,15 @@ namespace RogueTactics.Tests
                 Assert.That(control.value,Is.EqualTo(80));
                 control.value=33;
                 Assert.That(view.SafeRoot.Find("Details panel/Sound effect volume/Label").GetComponent<Text>().text,Does.EndWith("33"));
+                var ambient=view.SafeRoot.Find("Details panel/Ambient sound volume/Control").GetComponent<Slider>();
+                Assert.That(ambient.value,Is.EqualTo(60));
+                ambient.value=25;
 
                 yield return ReopenSavedBattle(store,target,opened=>view=opened);
                 Press(view,"Details");yield return null;
                 Press(view,"PresentationSettings");yield return null;
                 Assert.That(view.SafeRoot.Find("Details panel/Sound effect volume/Control").GetComponent<Slider>().value,Is.EqualTo(33));
+                Assert.That(view.SafeRoot.Find("Details panel/Ambient sound volume/Control").GetComponent<Slider>().value,Is.EqualTo(25));
                 Press(view,"Close");yield return null;
                 Press(view,"Start");
                 var sources=view.FieldCamera.GetComponents<AudioSource>();
@@ -448,6 +452,21 @@ namespace RogueTactics.Tests
                 while(!sources.Any(source=>source.clip!=null && source.clip.name=="HitGuarded") && Time.realtimeSinceStartup<deadline)yield return null;
                 Assert.That(sources.Any(source=>source.clip!=null && source.clip.name=="HitGuarded" && Mathf.Approximately(source.volume,.33f)),Is.True);
                 Assert.That(view.DisplayedEvents.Any(e=>e.Kind==EventKind.Damage && (e.Tags&EventTags.Guarded)!=0),Is.True);
+                var wind=view.FieldCamera.transform.Find("Wind ambience").GetComponent<AudioSource>();
+                yield return null;
+                Assert.That(wind.volume,Is.EqualTo(.18f*.25f*.70f).Within(.003f),"The landing briefly ducks the wind bed");
+                yield return new WaitForSecondsRealtime(.18f);
+                Assert.That(wind.volume,Is.EqualTo(.18f*.25f).Within(.003f));
+
+                yield return WaitBattle(view,false);
+                Assert.That(view.Session.Replay.State.Outcome,Is.EqualTo(Outcome.Victory));
+                yield return null;
+                Press(view,"Explore");
+                Assert.That(view.IsExploring,Is.True);
+                yield return new WaitForSecondsRealtime(.72f);
+                var bird=view.FieldCamera.transform.Find("Bird ambience").GetComponent<AudioSource>();
+                Assert.That(wind.volume,Is.EqualTo(.25f*.25f).Within(.003f));
+                Assert.That(bird.volume,Is.GreaterThan(0),"The bird layer is enabled during exploration");
             }
             finally
             {
@@ -950,8 +969,12 @@ namespace RogueTactics.Tests
                 while((view.Busy || view.Auto) && Time.realtimeSinceStartup<warningDeadline)yield return null;
                 source.Advance();
                 Assert.That(view.Paused,Is.True,"Fast playback stops on the first guardian warning");
-                yield return new WaitForSecondsRealtime(.3f);
+                yield return new WaitForSecondsRealtime(.72f);
                 Assert.That(view.Session.Replay.Hash(),Is.EqualTo(source.Replay.Hash()));
+                var water=view.FieldCamera.transform.Find("Water ambience").GetComponent<AudioSource>();
+                var heartbeat=view.FieldCamera.transform.Find("Heartbeat ambience").GetComponent<AudioSource>();
+                Assert.That(water.volume,Is.EqualTo(.05f*.6f).Within(.005f));
+                Assert.That(heartbeat.volume,Is.EqualTo(.2f*.6f).Within(.005f));
 
                 yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
                 var tiles=view.FieldCamera.GetComponent<RogueTactics.Presentation.Gfx.HqDangerTiles>();

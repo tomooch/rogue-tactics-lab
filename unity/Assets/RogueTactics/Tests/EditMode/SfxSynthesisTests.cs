@@ -7,6 +7,17 @@ namespace RogueTactics.Tests
 {
     public class SfxSynthesisTests
     {
+        [TestCase(AmbientCue.Wind)]
+        [TestCase(AmbientCue.Water)]
+        public void AmbientBedReturnsToTheSameSampleAfterFourSeconds(AmbientCue cue)
+        {
+            const int rate=44100;
+            var signal=Synth.RenderAmbient(cue,rate);
+            Assert.That(signal.Length,Is.EqualTo(4*rate));
+            Assert.That(signal.Max(Math.Abs),Is.EqualTo(.8f).Within(.0001f));
+            Assert.That(signal[0],Is.EqualTo(signal[signal.Length-1]));
+        }
+
         [Test]
         public void CuesMatchDurationPeakAndImpactOnset()
         {

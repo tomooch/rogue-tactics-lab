@@ -9,6 +9,8 @@ namespace RogueTactics.Presentation.Sfx
         UiTap, UiEntrust, UiCrisis, UiCorrect, Fountain, RelicPick, RelicProc
     }
 
+    public enum AmbientCue { Wind, Water, Bird, Heartbeat }
+
     /// <summary>Deterministic offline synthesis for the cues in design/specs/05_AUDIO.md.</summary>
     public static class Synth
     {
@@ -61,6 +63,67 @@ namespace RogueTactics.Presentation.Sfx
                 Cue.RelicProc=>Mix(sampleRate,.18,.30,Bell(.18,2093)),
                 _=>throw new ArgumentOutOfRangeException(nameof(cue))
             };
+        }
+
+        public static float[] RenderAmbient(AmbientCue cue,int sampleRate)
+        {
+            if(sampleRate<=0)throw new ArgumentOutOfRangeException(nameof(sampleRate));
+            return cue switch
+            {
+                AmbientCue.Wind=>AmbientLoop(sampleRate,false),
+                AmbientCue.Water=>AmbientLoop(sampleRate,true),
+                AmbientCue.Bird=>Mix(sampleRate,.40,.40,Tone(.08,2500,3500,.012),
+                    Tone(.08,2500,3500,.012,.86,.13),Tone(.08,2500,3500,.012,.65,.27)),
+                AmbientCue.Heartbeat=>Mix(sampleRate,.20,.8,Tone(.20,60,attack:.012)),
+                _=>throw new ArgumentOutOfRangeException(nameof(cue))
+            };
+        }
+
+        private static float[] AmbientLoop(int rate,bool water)
+        {
+            var length=rate*4;
+            var overlap=Math.Max(1,rate/5);
+            var raw=new float[length+overlap-1];
+            var random=new Random(water?947:201);
+            var waterHigh=Smoothing(5000,rate);
+            var waterLow=Smoothing(2000,rate);
+            var outputSmoothing=Smoothing(9000,rate);
+            double high=0,low=0,filtered=0;
+            for(var i=0;i<raw.Length;i++)
+            {
+                var t=i/(double)rate;
+                var noise=2*random.NextDouble()-1;
+                double sample;
+                if(water)
+                {
+                    high+=(noise-high)*waterHigh;
+                    low+=(noise-low)*waterLow;
+                    sample=(high-low)*(.72+.22*Math.Sin(Tau*7*t+.6*Math.Sin(Tau*.57*t)));
+                }
+                else
+                {
+                    var cutoff=600+80*Math.Sin(Tau*.1*t);
+                    low+=(noise-low)*Smoothing(cutoff,rate);
+                    sample=low;
+                }
+                filtered+=(sample-filtered)*outputSmoothing;
+                raw[i]=(float)filtered;
+            }
+
+            // Meet the last sample at the seam, then blend back to the start over 200 ms.
+            var loop=new float[length];
+            Array.Copy(raw,loop,length);
+            for(var i=0;i<overlap;i++)
+            {
+                var blend=i/(float)Math.Max(1,overlap-1);
+                loop[i]=raw[i+length-1]*(1-blend)+raw[i]*blend;
+            }
+            var peak=0f;
+            foreach(var sample in loop)peak=Math.Max(peak,Math.Abs(sample));
+            if(peak==0)return loop;
+            var scale=.8f/peak;
+            for(var i=0;i<loop.Length;i++)loop[i]*=scale;
+            return loop;
         }
 
         private static float[] Mix(int sampleRate,double seconds,double gain,params Voice[] voices)
