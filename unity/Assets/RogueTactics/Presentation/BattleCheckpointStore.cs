@@ -80,6 +80,7 @@ namespace RogueTactics.Presentation
             public int battleSpeed=1;
             // Zero follows the system default. One and two are explicit off and on.
             public int reduceMotion;
+            public bool showPredictionMemo;
         }
 
         private string SettingsPath=>Path.Combine(Path.GetDirectoryName(path),"settings.json");

@@ -25,11 +25,15 @@ namespace RogueTactics.Presentation
 
         private void ToggleBattlePlaybackRate()
             => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
-                {battleSpeed=BattlePlaybackRate==1?2:1,reduceMotion=presentationSettings.reduceMotion});
+                {battleSpeed=BattlePlaybackRate==1?2:1,reduceMotion=presentationSettings.reduceMotion,showPredictionMemo=presentationSettings.showPredictionMemo});
 
         private void ToggleReducedMotion()
             => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
-                {battleSpeed=BattlePlaybackRate,reduceMotion=ReducedMotion?1:2});
+                {battleSpeed=BattlePlaybackRate,reduceMotion=ReducedMotion?1:2,showPredictionMemo=presentationSettings.showPredictionMemo});
+
+        private void TogglePredictionMemo()
+            => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
+                {battleSpeed=BattlePlaybackRate,reduceMotion=presentationSettings.reduceMotion,showPredictionMemo=!presentationSettings.showPredictionMemo});
 
         private void ApplyPresentationSettings(BattleCheckpointStore.SavedSettings next)
         {
@@ -51,6 +55,7 @@ namespace RogueTactics.Presentation
             if(ReducedMotion)hitStop=0;
             buttons["BattleSpeed"].GetComponentInChildren<Text>().text="戦闘の再生 "+BattlePlaybackRate+"倍";
             buttons["ReduceMotion"].GetComponentInChildren<Text>().text=ReducedMotion?"演出を減らす 入":"演出を減らす 切";
+            buttons["PredictionMemo"].GetComponentInChildren<Text>().text=presentationSettings.showPredictionMemo?"戦闘前に予想メモを表示 入":"戦闘前に予想メモを表示 切";
         }
 
 #if UNITY_IOS && !UNITY_EDITOR
@@ -96,7 +101,11 @@ namespace RogueTactics.Presentation
         private string HeroName(string id)=>Session.Replay.State.Find(id)?.Enemy==true
             ? HqCreature.NameOf(SpiritOf(id),HqCreature.AltOf(id))
             : LegacyHeroName(id);
-        public void SetDeveloperMode(bool enabled){DeveloperMode=enabled;policyEditing=false;ApplySafeArea(safeRect,screenW,screenH);SetComparisonCamera(CameraPitch);}
+        public void SetDeveloperMode(bool enabled)
+        {
+            if(enabled)CloseReferenceMemo();
+            DeveloperMode=enabled;policyEditing=false;ApplySafeArea(safeRect,screenW,screenH);SetComparisonCamera(CameraPitch);
+        }
         private void BuildProductHud()
         {
             buttons["Start"].transform.SetParent(controls,false);
@@ -129,6 +138,8 @@ namespace RogueTactics.Presentation
             MakeButton(modal,"Effects","描画：通常",18,480,334,44,()=>{reducedEffects=!reducedEffects;if(AmbientOcclusion!=null)AmbientOcclusion.SetActive(!reducedEffects);if(runtimeProfile!=null)foreach(var effect in runtimeProfile.components)effect.active=!reducedEffects;var ambient=FindFirstObjectByType<HqAmbient>();if(ambient!=null)ambient.SetReduced(reducedEffects);buttons["Effects"].GetComponentInChildren<Text>().text=reducedEffects?"描画：軽量":"描画：通常";},13);
             MakeButton(modal,"BattleSpeed","戦闘の再生 1倍",18,480,162,48,ToggleBattlePlaybackRate,13);
             MakeButton(modal,"ReduceMotion","演出を減らす 切",18,535,162,48,ToggleReducedMotion,13);
+            MakeButton(modal,"PredictionMemo","戦闘前に予想メモを表示 切",18,428,334,48,TogglePredictionMemo,13);
+            buttons["PredictionMemo"].gameObject.SetActive(false);
             buttons["BattleSpeed"].gameObject.SetActive(false);
             buttons["ReduceMotion"].gameObject.SetActive(false);
             MakeButton(modal,"Diagnostics","開発用コントロール",18,535,334,44,()=>{modalObject.SetActive(false);SetDeveloperMode(!DeveloperMode);},13);
@@ -160,9 +171,12 @@ namespace RogueTactics.Presentation
             var settingsVisible=!result && referenceFooter!=null && !DeveloperMode && referenceSettingsOpen;
             buttons["BattleSpeed"].gameObject.SetActive(settingsVisible);
             buttons["ReduceMotion"].gameObject.SetActive(settingsVisible);
+            buttons["PredictionMemo"].gameObject.SetActive(settingsVisible);
             if(settingsVisible)
             {
                 var width=(w-64)/2;
+                detailsViewport.sizeDelta=new Vector2(w-56,height-283);
+                ResizeButton("PredictionMemo",18,height-220,w-56);
                 ResizeButton("Effects",18,height-166,width);
                 ResizeButton("BattleSpeed",26+width,height-166,width);
                 ResizeButton("ReduceMotion",18,height-112,width);

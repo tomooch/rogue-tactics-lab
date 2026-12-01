@@ -108,7 +108,7 @@ namespace RogueTactics.Presentation
             RefreshPresentationSettings();
             RestoreBattleOnStartup();
             RefreshPreviousRoomRecord();
-            if(previousRoomSummary!=null)RefreshAutonomousHud();
+            RefreshAutonomousHud();
         }
         private void Build()
         {

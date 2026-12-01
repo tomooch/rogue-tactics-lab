@@ -367,6 +367,57 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator OptionalPredictionMemoCanStayOpenBeforeBattles()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.False);
+                Press(view,"Details");yield return null;
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.True,"The default still offers an optional memo in the record");
+                Press(view,"PresentationSettings");yield return null;
+                Press(view,"PredictionMemo");
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.False);
+                Press(view,"Close");yield return null;
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.True);
+
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.True);
+                Assert.That(view.Prediction.transform.parent,Is.EqualTo(view.SafeRoot));
+                Assert.That(view.Prediction.isFocused,Is.False);
+                var memo=view.Prediction.GetComponent<RectTransform>();
+                var canvas=memo.GetComponentInParent<Canvas>();
+                var pointer=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,memo.TransformPoint(memo.rect.center))};
+                var hits=new List<RaycastResult>();EventSystem.current.RaycastAll(pointer,hits);
+                Assert.That(hits,Is.Not.Empty);
+                Assert.That(hits[0].gameObject.GetComponentInParent<InputField>(),Is.EqualTo(view.Prediction));
+                const string prediction="守れば全員で帰れる";
+                view.Prediction.text=prediction;
+                Press(view,"Policy");yield return null;
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.False);
+                Press(view,"ClosePolicy");yield return null;
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.True);
+                Assert.That(view.Prediction.text,Is.EqualTo(prediction));
+                Press(view,"Start");
+                Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.False);
+                Assert.That(view.Session.Prediction,Is.EqualTo(prediction));
+                Assert.That(store.Read(out var saved),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                Assert.That(saved.Prediction,Is.EqualTo(prediction));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DiskCheckpointRestoresPausedHudAndTerminalResult()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

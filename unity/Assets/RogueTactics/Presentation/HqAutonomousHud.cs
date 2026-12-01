@@ -19,6 +19,8 @@ namespace RogueTactics.Presentation
         private bool NormalJournal=>modalObject.activeSelf && !showingResults && !referenceSettingsOpen &&
             (expandedKnownMap==null || !expandedKnownMap.gameObject.activeSelf);
         private bool RecordMemoVisible=>AutonomousProduct && NormalJournal && !Session.Started;
+        private bool PreparedMemoVisible=>AutonomousProduct && presentationSettings.showPredictionMemo && !Session.Started &&
+            !IsExploring && !enteringEncounter && !policyEditing && !modalObject.activeSelf;
 
         private void BuildAutonomousHud()
         {
@@ -58,10 +60,10 @@ namespace RogueTactics.Presentation
         }
         private bool ApplyAutonomousKeyboard(bool editing)
         {
-            if(!RecordMemoVisible)return false;
+            if(!RecordMemoVisible && !PreparedMemoVisible)return false;
             var input=Prediction.GetComponent<RectTransform>();
-            input.anchoredPosition=new Vector2(18,-(modal.rect.height-166));
-            if(editing)input.position=SafeRoot.TransformPoint(new Vector3(18,-100,0));
+            input.anchoredPosition=RecordMemoVisible?new Vector2(18,-(modal.rect.height-166)):new Vector2(12,-(SafeRoot.rect.height-204));
+            if(editing)input.position=SafeRoot.TransformPoint(new Vector3(RecordMemoVisible?18:12,-100,0));
             return true;
         }
         private void LayoutAutonomousJournal()
@@ -96,23 +98,25 @@ namespace RogueTactics.Presentation
                 PositionReferenceAction("RecordRetry",26+width,height-58,width,CanRetryFloor?"この階の最初から":"もう一度試す");
             }
             optionalMemoCaption.gameObject.SetActive(RecordMemoVisible);
-            if(RecordMemoVisible)
+            if(RecordMemoVisible || PreparedMemoVisible)
             {
-                if(Prediction.transform.parent!=modal)Prediction.transform.SetParent(modal,false);
+                var parent=RecordMemoVisible?modal:SafeRoot;
+                if(Prediction.transform.parent!=parent)Prediction.transform.SetParent(parent,false);
                 Prediction.gameObject.SetActive(true);
-                Prediction.placeholder.GetComponent<Text>().text="気になったことをメモ（任意）";
-                Prediction.GetComponent<RectTransform>().sizeDelta=new Vector2(w-56,44);
-                Prediction.textComponent.rectTransform.sizeDelta=new Vector2(w-76,40);
-                Prediction.placeholder.GetComponent<RectTransform>().sizeDelta=new Vector2(w-76,40);
-                ReferenceText(optionalMemoCaption,18,height-190,w-56,22,12,TextAnchor.MiddleLeft);
-                detailsViewport.sizeDelta=new Vector2(w-56,height-258);
+                var width=w-(RecordMemoVisible?56:24);
+                var placeholder=Prediction.placeholder.GetComponent<Text>();
+                placeholder.text=RecordMemoVisible?"気になったことをメモ（任意）":"自分の予想（任意）";
+                Prediction.GetComponent<RectTransform>().sizeDelta=new Vector2(width,44);
+                Prediction.textComponent.rectTransform.sizeDelta=new Vector2(width-20,40);
+                placeholder.rectTransform.sizeDelta=new Vector2(width-20,40);
+                if(RecordMemoVisible)
+                {
+                    ReferenceText(optionalMemoCaption,18,height-190,w-56,22,12,TextAnchor.MiddleLeft);
+                    detailsViewport.sizeDelta=new Vector2(w-56,height-258);
+                }
                 ApplyAutonomousKeyboard(Prediction.isFocused && TouchScreenKeyboard.isSupported);
             }
-            else
-            {
-                if(Prediction.transform.parent==modal)CloseReferenceMemo();
-                Prediction.gameObject.SetActive(false);
-            }
+            else if(Prediction.gameObject.activeSelf || Prediction.transform.parent!=setup)CloseReferenceMemo();
             if(record)
             {
                 var paged=!showingResults && HasHistoryPages;
@@ -185,7 +189,6 @@ namespace RogueTactics.Presentation
             buttons["PolicyShortcut"].gameObject.SetActive(false);
             cardValues["B"].transform.parent.Find("Name").GetComponent<Text>().text=Session.Started?"モモ":"モモ・方針";
             buttons["Policy"].interactable=!Session.Started;
-            if(!RecordMemoVisible)Prediction.gameObject.SetActive(false);
             if(!Session.Started)
             {
                 SafeRoot.Find("Boundary").GetComponent<Text>().text=recoveredFloorSave?"再開できず、階の最初に戻りました":previousRoomSummary ?? (Session.FloorNumber==2 && Session.EncounterIndex==0?
