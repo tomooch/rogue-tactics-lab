@@ -17,24 +17,60 @@ namespace RogueTactics.Presentation
         private string shownActor="", reaction="";
         private Text orderLabel;
         private bool reducedEffects;
-        public int BattlePlaybackRate { get; private set; }=1;
+        private BattleCheckpointStore.SavedSettings presentationSettings=new BattleCheckpointStore.SavedSettings();
+        public int BattlePlaybackRate=>presentationSettings.battleSpeed;
+        public bool ReducedMotion { get; private set; }
         private int ActiveBattlePlaybackRate=>Session.Started && !IsExploring && !terminalSeen?BattlePlaybackRate:1;
         private float BattlePresentationDelta=>Time.unscaledDeltaTime*ActiveBattlePlaybackRate;
 
         private void ToggleBattlePlaybackRate()
+            => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
+                {battleSpeed=BattlePlaybackRate==1?2:1,reduceMotion=presentationSettings.reduceMotion});
+
+        private void ToggleReducedMotion()
+            => ApplyPresentationSettings(new BattleCheckpointStore.SavedSettings
+                {battleSpeed=BattlePlaybackRate,reduceMotion=ReducedMotion?1:2});
+
+        private void ApplyPresentationSettings(BattleCheckpointStore.SavedSettings next)
         {
-            var next=BattlePlaybackRate==1?2:1;
-            if(battleStore!=null && !battleStore.TryWriteBattleSpeed(next))
+            if(battleStore!=null && !battleStore.TryWriteSettings(next))
             {
-                modalText.text="再生速度を保存できませんでした。";
+                modalText.text="表示設定を保存できませんでした。";
                 return;
             }
-            BattlePlaybackRate=next;
-            RefreshBattleSpeedLabel();
+            presentationSettings=next;
+            RefreshPresentationSettings();
         }
 
-        private void RefreshBattleSpeedLabel()
-            => buttons["BattleSpeed"].GetComponentInChildren<Text>().text="戦闘の再生 "+BattlePlaybackRate+"倍";
+        private void RefreshPresentationSettings()
+        {
+            ReducedMotion=presentationSettings.reduceMotion==0?SystemReducesMotion():presentationSettings.reduceMotion==2;
+            if(vfx!=null)vfx.ReducedMotion=ReducedMotion;
+            var look=FindFirstObjectByType<Gfx.HqFloorLook>();
+            if(look!=null)look.ReducedMotion=ReducedMotion;
+            if(ReducedMotion)hitStop=0;
+            buttons["BattleSpeed"].GetComponentInChildren<Text>().text="戦闘の再生 "+BattlePlaybackRate+"倍";
+            buttons["ReduceMotion"].GetComponentInChildren<Text>().text=ReducedMotion?"演出を減らす 入":"演出を減らす 切";
+        }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [System.Runtime.InteropServices.DllImport("__Internal")]
+        private static extern int RogueTacticsReduceMotionEnabled();
+#endif
+        private static bool SystemReducesMotion()
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            return RogueTacticsReduceMotionEnabled()!=0;
+#elif UNITY_ANDROID && !UNITY_EDITOR
+            using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var activity=player.GetStatic<AndroidJavaObject>("currentActivity");
+            using var resolver=activity.Call<AndroidJavaObject>("getContentResolver");
+            using var global=new AndroidJavaClass("android.provider.Settings$Global");
+            return global.CallStatic<float>("getFloat",resolver,"animator_duration_scale",1f)==0f;
+#else
+            return false;
+#endif
+        }
         private bool policyEditing;
         private Text policyHeading;
         private Image policyBackdrop, eventBackdrop;
@@ -92,7 +128,9 @@ namespace RogueTactics.Presentation
             }
             MakeButton(modal,"Effects","描画：通常",18,480,334,44,()=>{reducedEffects=!reducedEffects;if(AmbientOcclusion!=null)AmbientOcclusion.SetActive(!reducedEffects);if(runtimeProfile!=null)foreach(var effect in runtimeProfile.components)effect.active=!reducedEffects;var ambient=FindFirstObjectByType<HqAmbient>();if(ambient!=null)ambient.SetReduced(reducedEffects);buttons["Effects"].GetComponentInChildren<Text>().text=reducedEffects?"描画：軽量":"描画：通常";},13);
             MakeButton(modal,"BattleSpeed","戦闘の再生 1倍",18,480,162,48,ToggleBattlePlaybackRate,13);
+            MakeButton(modal,"ReduceMotion","演出を減らす 切",18,535,162,48,ToggleReducedMotion,13);
             buttons["BattleSpeed"].gameObject.SetActive(false);
+            buttons["ReduceMotion"].gameObject.SetActive(false);
             MakeButton(modal,"Diagnostics","開発用コントロール",18,535,334,44,()=>{modalObject.SetActive(false);SetDeveloperMode(!DeveloperMode);},13);
         }
         private void LayoutProductHud(float w,float h,float fieldH)
@@ -119,13 +157,16 @@ namespace RogueTactics.Presentation
             ResizeButton("Close",18,height-58,w-56);
             buttons["Effects"].gameObject.SetActive(!result);buttons["Diagnostics"].gameObject.SetActive(!result);
             ResizeButton("Effects",18,height-166,w-56);ResizeButton("Diagnostics",18,height-112,w-56);
-            var speedVisible=!result && referenceFooter!=null && !DeveloperMode && referenceSettingsOpen;
-            buttons["BattleSpeed"].gameObject.SetActive(speedVisible);
-            if(speedVisible)
+            var settingsVisible=!result && referenceFooter!=null && !DeveloperMode && referenceSettingsOpen;
+            buttons["BattleSpeed"].gameObject.SetActive(settingsVisible);
+            buttons["ReduceMotion"].gameObject.SetActive(settingsVisible);
+            if(settingsVisible)
             {
                 var width=(w-64)/2;
                 ResizeButton("Effects",18,height-166,width);
                 ResizeButton("BattleSpeed",26+width,height-166,width);
+                ResizeButton("ReduceMotion",18,height-112,width);
+                ResizeButton("Diagnostics",26+width,height-112,width);
             }
             if(referenceFooter!=null && !DeveloperMode)
             {

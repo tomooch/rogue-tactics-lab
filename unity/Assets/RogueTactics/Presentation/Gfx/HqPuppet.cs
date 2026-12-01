@@ -66,6 +66,22 @@ namespace RogueTactics.Presentation.Gfx
         private float clipLength=1,clipSide,flash,auraShown,time;
         private Color flashColor=Color.white;
         private bool primed;
+        private bool reducedMotion;
+        public bool ReducedMotion
+        {
+            get=>reducedMotion;
+            set
+            {
+                if(reducedMotion==value)return;
+                reducedMotion=value;
+                primed=false;
+                if(!value)return;
+                Array.Clear(spring,0,BoneCount);
+                Array.Clear(springVelocity,0,BoneCount);
+                flash=0;
+                auraShown=0;
+            }
+        }
 
         public HqPuppet(Rig rig,Material skin,float phase)
         {
@@ -190,7 +206,7 @@ namespace RogueTactics.Presentation.Gfx
             for(var i=0;i<BoneCount;i++)
             {
                 var bone=Skeleton.Bones[i];var parent=bone.Parent<0?M.Identity:world[bone.Parent];
-                if(bone.Hang!=0 && bone.Strength>0)
+                if(!ReducedMotion && bone.Hang!=0 && bone.Strength>0)
                 {
                     var pivot=parent.Apply(bone.Pivot);
                     var velocity=primed&&dt>0?(pivot-lastPivot[i])/dt:Vector2.zero;lastPivot[i]=pivot;velocity.x+=moveX;
@@ -206,7 +222,7 @@ namespace RogueTactics.Presentation.Gfx
                 boneX[i]=new Vector4(world[i].a,world[i].b,world[i].c,0);boneY[i]=new Vector4(world[i].d,world[i].e,world[i].f,0);
             }
             primed=true;
-            flash=Mathf.MoveTowards(flash,0,dt*7f);auraShown=Mathf.MoveTowards(auraShown,Aura,dt*5);
+            flash=Mathf.MoveTowards(flash,0,dt*7f);auraShown=ReducedMotion?0:Mathf.MoveTowards(auraShown,Aura,dt*5);
             Skin.SetFloat(DissolveId,dissolve);
             Push();
         }

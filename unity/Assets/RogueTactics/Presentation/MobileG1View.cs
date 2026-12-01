@@ -104,8 +104,8 @@ namespace RogueTactics.Presentation
             if(battleStore==null && Session.EncounterCount>1 && AutonomousProduct && Application.isMobilePlatform && !Application.isEditor)
                 battleStore=new BattleCheckpointStore(System.IO.Path.Combine(Application.persistentDataPath,"battle.json"));
             UseVictoryRecovery |= AutonomousProduct && Application.isMobilePlatform && !Application.isEditor;
-            BattlePlaybackRate=battleStore?.ReadBattleSpeed()??1;
-            RefreshBattleSpeedLabel();
+            if(battleStore!=null)presentationSettings=battleStore.ReadSettings();
+            RefreshPresentationSettings();
             RestoreBattleOnStartup();
             RefreshPreviousRoomRecord();
             if(previousRoomSummary!=null)RefreshAutonomousHud();
@@ -482,6 +482,7 @@ namespace RogueTactics.Presentation
         private void OnApplicationPause(bool paused)
         {
             if(paused)SaveSettledBattle();
+            else if(canvas!=null && presentationSettings.reduceMotion==0)RefreshPresentationSettings();
         }
 
         private void OnApplicationQuit() => SaveSettledBattle();

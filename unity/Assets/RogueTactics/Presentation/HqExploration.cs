@@ -377,7 +377,8 @@ namespace RogueTactics.Presentation
             displayedKnown=new HashSet<GridPosition>(new FloorTraveller(floorMap,ExplorersForMap,battleOrigin).KnownCells);
             floorScenery=HqFloorScenery.Build(floorMap,EnvironmentMeshes,RuinsTemplate,null);
             floorScenery.Reveal(floorMap,displayedKnown);
-            Gfx.HqFloorLook.Apply(Session.FloorNumber,FieldCamera);
+            var look=Gfx.HqFloorLook.Apply(Session.FloorNumber,FieldCamera);
+            if(look!=null)look.ReducedMotion=ReducedMotion;
         }
 
         private Vector3 PartyCenter()

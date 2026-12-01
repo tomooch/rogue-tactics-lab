@@ -47,7 +47,7 @@ namespace RogueTactics.Presentation
                 var n=eventNumbers[i];n.Age+=dt;var t=n.Age/.95f;
                 if(t>=1 || n.Label==null){if(n.Label!=null)Destroy(n.Label.gameObject);eventNumbers.RemoveAt(i);continue;}
                 // Pop in larger, settle, rise and fade.
-                var pop=t<.10f?Mathf.Lerp(.3f,1.7f,t/.10f):Mathf.Lerp(1.7f,1,Mathf.Clamp01((t-.10f)/.16f));
+                var pop=ReducedMotion?1:t<.10f?Mathf.Lerp(.3f,1.7f,t/.10f):Mathf.Lerp(1.7f,1,Mathf.Clamp01((t-.10f)/.16f));
                 n.Label.rectTransform.anchoredPosition=n.From+Vector2.up*(Mathf.Sin(Mathf.Min(1,t*1.8f)*Mathf.PI*.5f)*34);
                 n.Label.rectTransform.localScale=Vector3.one*pop;
                 var c=n.Label.color;c.a=t>.62f?1-(t-.62f)/.38f:1;n.Label.color=c;

@@ -232,11 +232,12 @@ namespace RogueTactics.Presentation
                 var attackerStyle=PoseOf(e.Actor)?.Puppet?.Skeleton.Style;
                 // A spirit ramming a companion: the blow lands lower and the body flash is softer, so the face stays readable.
                 var rammed=!guarded && target?.Puppet!=null && attackerStyle!=PuppetStyle.Archer && attackerStyle!=PuppetStyle.Caster && attackerStyle!=PuppetStyle.Blade;
-                if(target!=null){Face(target,-side);target.Puppet?.Play(PuppetClip.Hit,.5f,side!=0?1:0);target.Puppet?.Flash(guarded?new Color(.75f,.92f,1f):new Color(1f,.93f,.90f),guarded?.6f:rammed?.55f:1);}
-                if(spirit!=null){spirit.Play(PuppetClip.Hit,.5f,side);spirit.Flash(.25f);}
+                if(target!=null){Face(target,-side);target.Puppet?.Play(PuppetClip.Hit,.5f,side!=0?1:0);if(!ReducedMotion)target.Puppet?.Flash(guarded?new Color(.75f,.92f,1f):new Color(1f,.93f,.90f),guarded?.6f:rammed?.55f:1);}
+                if(spirit!=null){spirit.Play(PuppetClip.Hit,.5f,side);if(!ReducedMotion)spirit.Flash(.25f);}
                 if(vfx!=null)
                 {
-                    if(guarded){vfx.Shield(Chest(e.Target),new Color(.55f,.86f,1f),true);vfx.Impact(Chest(e.Target),TintOf(e.Actor),.55f);}
+                    if(ReducedMotion)vfx.ImpactRing(Ground(e.Target),guarded?new Color(.55f,.86f,1f):TintOf(e.Actor));
+                    else if(guarded){vfx.Shield(Chest(e.Target),new Color(.55f,.86f,1f),true);vfx.Impact(Chest(e.Target),TintOf(e.Actor),.55f);}
                     else
                     {
                         // Each way of fighting lands differently, so the eye can tell who struck without reading.
@@ -255,7 +256,7 @@ namespace RogueTactics.Presentation
                         else {vfx.Impact(at,tint,power);vfx.Slam(Ground(e.Target),tint);}
                     }
                 }
-                hitStop=guarded?.06f:.10f;
+                hitStop=ReducedMotion?0:guarded?.06f:.10f;
             }
             if(e.Kind==EventKind.Heal)
             {
@@ -302,6 +303,7 @@ namespace RogueTactics.Presentation
                 // Each footfall lifts a little dust.
                 if(vfx!=null && walked>.002f && Mathf.Floor(pose.Stride/Mathf.PI)!=Mathf.Floor(before/Mathf.PI))vfx.Dust(at,.7f);
                 if(pose.Puppet==null)continue;
+                pose.Puppet.ReducedMotion=ReducedMotion;
                 pose.Puppet.Mirrored=pose.Mirrored;pose.Puppet.Aura=actingId==pair.Key?1:0;
                 // Screen speed in image heights per second, in the art's own (unmirrored) frame.
                 var speed=frame>0 && walked>0?Vector3.Dot(delta,right)/frame/3f:0;if(pose.Mirrored)speed=-speed;

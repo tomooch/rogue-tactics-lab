@@ -40,7 +40,7 @@ namespace RogueTactics.Presentation
             var rule=Rect(modal,"Heading rule",18,50,334,1.5f);rule.anchorMax=new Vector2(1,1);rule.offsetMin=new Vector2(18,-51.5f);rule.offsetMax=new Vector2(-18,-50);
             var ruleImage=rule.gameObject.AddComponent<Image>();ruleImage.color=new Color(Gold.r,Gold.g,Gold.b,.55f);ruleImage.raycastTarget=false;
             StyleReferenceButton("Close",HudSymbol.Close,new Color(.70f,.80f,.92f));
-            foreach(var id in new[]{"ClosePolicy","RecordUp","RecordDown","Effects","BattleSpeed","Diagnostics"})FrameButton(id,new Color(.55f,.68f,.80f));
+            foreach(var id in new[]{"ClosePolicy","RecordUp","RecordDown","Effects","BattleSpeed","ReduceMotion","Diagnostics"})FrameButton(id,new Color(.55f,.68f,.80f));
             var input=Prediction.GetComponent<Image>();input.color=Color.clear;
             Prediction.targetGraphic=Frame(Prediction.GetComponent<RectTransform>(),new Color(.02f,.05f,.09f,.95f),new Color(.45f,.58f,.72f,.8f),10);
             eventMark=Glyph(battleControls,"Event mark",HudSymbol.Steps,0,0,18,Jade,true,true);eventMark.gameObject.SetActive(false);
@@ -363,7 +363,7 @@ namespace RogueTactics.Presentation
         }
         private void OpenReferenceSettings()
         {
-            referenceSettingsOpen=true;headline.text="表示・検証設定";modalText.text="描画の負荷と戦闘の再生速度を切り替えられます。\n開発用コントロールでは実験の手動再生を確認できます。";
+            referenceSettingsOpen=true;headline.text="表示・検証設定";modalText.text="演出を減らすと、着弾の光や装飾の動きが控えめになります。\n開発用コントロールでは実験の手動再生を確認できます。";
             LayoutDetails();
         }
         private void SyncReferenceModal()

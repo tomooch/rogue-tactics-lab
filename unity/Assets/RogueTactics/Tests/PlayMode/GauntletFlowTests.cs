@@ -289,7 +289,7 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
-        public IEnumerator BattleSpeedPersistsAndKeepsTheSameDisplayedFight()
+        public IEnumerator PlaybackSettingsPersistAndKeepTheSameDisplayedFight()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
             var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
@@ -301,6 +301,11 @@ namespace RogueTactics.Tests
                 File.WriteAllText(Path.Combine(folder,"settings.json"),"{");
                 yield return ReopenSavedBattle(store,target,opened=>view=opened);
                 Assert.That(view.BattlePlaybackRate,Is.EqualTo(1));
+                Assert.That(view.ReducedMotion,Is.False);
+                var vfx=Object.FindFirstObjectByType<RogueTactics.Presentation.Gfx.HqVfx>();
+                vfx.Clear();vfx.Heal(Vector3.zero);
+                var ordinaryParticles=vfx.Alive;
+                vfx.Clear();
                 var timeScale=Time.timeScale;
                 var started=Time.realtimeSinceStartup;
                 Press(view,"Start");
@@ -317,11 +322,20 @@ namespace RogueTactics.Tests
                 Press(view,"PresentationSettings");yield return null;
                 Press(view,"BattleSpeed");
                 Assert.That(view.Button("BattleSpeed").transform.Find("Label").GetComponent<Text>().text,Does.Contain("2倍"));
+                Press(view,"ReduceMotion");
+                Assert.That(view.Button("ReduceMotion").transform.Find("Label").GetComponent<Text>().text,Does.EndWith("入"));
+                Assert.That(view.Button("Effects").transform.Find("Label").GetComponent<Text>().text,Is.EqualTo("描画：通常"));
 
                 // Create a fresh attempt while retaining the same device settings.
                 File.Delete(Path.Combine(folder,"battle.json"));
                 yield return ReopenSavedBattle(store,target,opened=>view=opened);
                 Assert.That(view.BattlePlaybackRate,Is.EqualTo(2));
+                Assert.That(view.ReducedMotion,Is.True);
+                vfx=Object.FindFirstObjectByType<RogueTactics.Presentation.Gfx.HqVfx>();
+                Assert.That(vfx.ReducedMotion,Is.True);
+                vfx.Clear();vfx.Heal(Vector3.zero);
+                Assert.That(vfx.Alive,Is.LessThan(ordinaryParticles));
+                vfx.Clear();
                 Assert.That(Time.timeScale,Is.EqualTo(timeScale));
                 Press(view,"Start");yield return null;
                 Press(view,"Play");
@@ -333,6 +347,9 @@ namespace RogueTactics.Tests
                 Assert.That(view.DisplayedEvents.Count,Is.EqualTo(pausedCursor));
                 started=Time.realtimeSinceStartup;
                 Press(view,"Play");
+                var impactDeadline=started+15;
+                while(!view.DisplayedEvents.Any(e=>e.Kind==EventKind.Damage) && Time.realtimeSinceStartup<impactDeadline)yield return null;
+                Assert.That(view.Field.Find("Event number").localScale,Is.EqualTo(Vector3.one),"Reduced motion keeps damage numbers at their regular size");
                 yield return WaitBattle(view,false);
                 Assert.That(view.Busy,Is.False);
                 Assert.That(view.Session.Replay.Hash(),Is.EqualTo(hash));

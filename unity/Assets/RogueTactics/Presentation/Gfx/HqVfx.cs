@@ -31,6 +31,17 @@ namespace RogueTactics.Presentation.Gfx
         private Func<int> playbackRate;
         /// <summary>Drifting petals and motes over the board; purely atmosphere.</summary>
         public bool Ambient=true;public Vector3 AmbientCentre;public float AmbientRadius=9;
+        private bool reducedMotion;
+        public bool ReducedMotion
+        {
+            get=>reducedMotion;
+            set
+            {
+                if(value && !reducedMotion)particles.Clear();
+                reducedMotion=value;
+            }
+        }
+        private int ParticleStep=>ReducedMotion?2:1;
         public int Alive=>particles.Count;
 
         private readonly List<Particle> particles=new List<Particle>(512);
@@ -68,6 +79,9 @@ namespace RogueTactics.Presentation.Gfx
         // carries both in full: the round white burst is the blunt hit's signature, so the other ways of fighting
         // turn it down and let their own shape (a line, a rune, a thin shaft) lead.
         // The centre stays small and brief so the struck character's outline and face remain readable.
+        public void ImpactRing(Vector3 ground,Color tint)
+            => Emit(Ring,ground,.5f,1.8f,.30f,With(tint,.92f),With(tint,0),light:1,k0:.4f,k1:1,facing:Facing.Ground,fadeFrom:.35f);
+
         public void Impact(Vector3 at,Color tint,float power=1,float rays=1,float rings=1,float white=1)
         {
             // white: how white the hot parts start (1 = pure white). Lower it where the light would sit on a pale face.
@@ -83,15 +97,15 @@ namespace RogueTactics.Presentation.Gfx
                 Emit(Ring,at,.3f,1.5f*power,.36f,With(tint,.9f*rings),With(tint,0),light:1,k0:.5f,k1:1,fadeFrom:.3f,delay:.05f);
             }
             var streaks=Mathf.RoundToInt(16*Mathf.Clamp01(rays));
-            for(var i=0;i<streaks;i++)
+            for(var i=0;i<streaks;i+=ParticleStep)
             {
                 var dir=Screen(i*360f/streaks+Range(-10,10),1);var speed=Range(7,14)*power;
                 Emit(Streak,at+dir*.2f,.46f,.06f,Range(.22f,.40f),hot,tint,light:1,velocity:dir*speed,drag:6,facing:Facing.Velocity,aspect:2.6f);
             }
-            for(var i=0;i<6;i++)Emit(Sparkle,at+Screen(Range(0,360),Range(.5f,1.5f)*power),.34f,0,Range(.28f,.5f),hot,tint,light:1,spin:Range(-4,4),delay:Range(.03f,.14f));
-            for(var i=0;i<5;i++)
+            for(var i=0;i<6;i+=ParticleStep)Emit(Sparkle,at+Screen(Range(0,360),Range(.5f,1.5f)*power),.34f,0,Range(.28f,.5f),hot,tint,light:1,spin:Range(-4,4),delay:Range(.03f,.14f));
+            for(var i=0;i<5;i+=ParticleStep)
             {var dir=Screen(Range(25,155),1);Emit(Shard,at+dir*.3f,.15f,.05f,Range(.45f,.7f),hot,tint,light:1,velocity:dir*Range(3,6.5f)*power,gravity:-11,drag:1,spin:Range(-12,12),rotation:Range(0,360),fadeFrom:.7f);}
-            for(var i=0;i<3;i++)
+            for(var i=0;i<3;i+=ParticleStep)
             {
                 var dir=Screen(Range(20,160),1);
                 Emit(Puff,at+dir*.2f,.28f,.62f,Range(.32f,.46f),With(Color.Lerp(tint,Cream,.7f),.55f),With(Cream,0),velocity:dir*Range(.8f,1.8f),drag:3,k0:.05f,k1:1,seed:Range(0,1));
@@ -106,7 +120,7 @@ namespace RogueTactics.Presentation.Gfx
             Emit(Crescent,at,size*1.2f,size*1.34f,.34f,With(tint,.9f),With(tint,0),light:1,rotation:degrees,k0:0,k1:.9f,fadeFrom:.4f,aspect:flip);
             Emit(Crescent,at,size,size*1.08f,.26f,Color.white,tint,light:1,rotation:degrees,k0:0,k1:1,fadeFrom:.55f,aspect:flip);
             Emit(Crescent,at,size*.86f,size*.9f,.20f,Color.white,Color.white,light:1,rotation:degrees,k0:0,k1:1,fadeFrom:.6f,aspect:flip);
-            for(var i=0;i<7;i++)
+            for(var i=0;i<7;i+=ParticleStep)
             {
                 var a=degrees+flip*Range(-80,80);var p=at+Screen(a,size*.74f);var dir=Screen(a-flip*90,1);
                 Emit(Streak,p,.22f,.03f,Range(.18f,.3f),Color.white,tint,light:1,velocity:dir*Range(2,5),drag:4,facing:Facing.Velocity,aspect:2,delay:Range(.02f,.12f));
@@ -117,7 +131,7 @@ namespace RogueTactics.Presentation.Gfx
         public void Charge(Vector3 at,Color tint,float seconds)
         {
             Emit(Glow,at,.15f,.6f,seconds,With(tint,.7f),With(Color.white,.8f),light:1,fadeIn:.3f,fadeFrom:.85f);
-            for(var i=0;i<12;i++)
+            for(var i=0;i<12;i+=ParticleStep)
             {
                 var dir=Screen(Range(0,360),1);var delay=Range(0,seconds*.7f);var life=seconds-delay;var radius=Range(.9f,1.5f);
                 Emit(Sparkle,at+dir*radius,.16f,.04f,life,tint,Color.white,light:1,velocity:-dir*(radius/life),delay:delay,spin:Range(-3,3),fadeIn:.25f,fadeFrom:.9f);
@@ -129,7 +143,7 @@ namespace RogueTactics.Presentation.Gfx
         {
             Emit(Rune,ground,1.15f,1.45f,seconds+.25f,With(tint,.95f),With(tint,.5f),light:1,k0:0,k1:.35f,facing:Facing.Ground,fadeIn:.15f,fadeFrom:.7f);
             Emit(Pillar,ground+Up*1.3f,1.3f,1.5f,seconds+.2f,With(tint,.42f),With(tint,0),light:1,aspect:.62f,fadeIn:.25f,fadeFrom:.5f);
-            for(var i=0;i<9;i++)
+            for(var i=0;i<9;i+=ParticleStep)
                 Emit(Sparkle,ground+Wide(Range(-1,1),Range(-.6f,.6f))+Up*Range(0,.4f),.13f,.02f,Range(.5f,.8f),Color.white,tint,light:1,velocity:Up*Range(1.2f,2.6f),delay:Range(0,seconds*.8f),spin:Range(-3,3),fadeIn:.2f);
         }
 
@@ -142,8 +156,8 @@ namespace RogueTactics.Presentation.Gfx
         {
             Emit(Ward,at,struck?1.25f:.7f,struck?1.5f:1.4f,struck?.42f:.62f,With(tint,.95f),With(tint,.4f),light:1,k0:0,k1:1,fadeIn:.12f,fadeFrom:.55f);
             Emit(Ring,at,.5f,1.8f,.36f,With(Color.white,.85f),tint,light:1,k0:.4f,k1:1,fadeFrom:.3f);
-            if(struck)for(var i=0;i<8;i++){var dir=Screen(Range(0,360),1);Emit(Shard,at+dir*.9f,.13f,.03f,Range(.3f,.5f),Color.white,tint,light:1,velocity:dir*Range(2,4.5f),drag:3,gravity:-4,spin:Range(-9,9),rotation:Range(0,360));}
-            else for(var i=0;i<6;i++)Emit(Sparkle,at+Screen(Range(0,360),Range(.8f,1.3f)),.16f,0,Range(.4f,.7f),Color.white,tint,light:1,delay:Range(.05f,.3f),spin:Range(-3,3));
+            if(struck)for(var i=0;i<8;i+=ParticleStep){var dir=Screen(Range(0,360),1);Emit(Shard,at+dir*.9f,.13f,.03f,Range(.3f,.5f),Color.white,tint,light:1,velocity:dir*Range(2,4.5f),drag:3,gravity:-4,spin:Range(-9,9),rotation:Range(0,360));}
+            else for(var i=0;i<6;i+=ParticleStep)Emit(Sparkle,at+Screen(Range(0,360),Range(.8f,1.3f)),.16f,0,Range(.4f,.7f),Color.white,tint,light:1,delay:Range(.05f,.3f),spin:Range(-3,3));
         }
 
         /// <summary>Mending: a column of soft green light, plus signs and motes rising through it.</summary>
@@ -151,9 +165,9 @@ namespace RogueTactics.Presentation.Gfx
         {
             Emit(Ring,ground,.4f,1.5f,.5f,Color.white,Jade,light:1,k1:1,facing:Facing.Ground,fadeFrom:.4f);
             Emit(Pillar,ground+Up*1.5f,1.4f,1.7f,.8f,With(Jade,.5f),With(Jade,0),light:1,aspect:.55f,fadeIn:.2f,fadeFrom:.45f);
-            for(var i=0;i<9;i++)
+            for(var i=0;i<9;i+=ParticleStep)
                 Emit(Plus,ground+Wide(Range(-.8f,.8f),Range(-.3f,.3f))+Up*Range(.2f,1.2f),.17f,.09f,Range(.7f,1f),Color.white,Jade,light:1,velocity:Up*Range(1.3f,2.4f),drag:1,delay:Range(0,.35f),sway:Range(-1.4f,1.4f),fadeIn:.15f);
-            for(var i=0;i<10;i++)
+            for(var i=0;i<10;i+=ParticleStep)
                 Emit(Sparkle,ground+Wide(Range(-1,1),Range(-.4f,.4f))+Up*Range(0,2.2f),.12f,0,Range(.4f,.8f),Color.white,Jade,light:1,velocity:Up*Range(.5f,1.5f),delay:Range(0,.5f),spin:Range(-4,4));
         }
 
@@ -167,28 +181,28 @@ namespace RogueTactics.Presentation.Gfx
                 Emit(Burst,at,2.4f,4.0f,.26f,Color.white,tint,light:1,k0:0,k1:1,seed:Range(0,1),fadeFrom:.5f);
                 Emit(Glow,at,.6f,1.9f,.15f,With(Color.white,.85f),With(tint,.5f),light:1,fadeFrom:.15f);
                 Emit(Ring,at,.5f,3.0f,.42f,With(tint,.9f),With(tint,0),light:1,k0:.3f,k1:1,fadeFrom:.3f,delay:.04f);
-                for(var i=0;i<9;i++)
+                for(var i=0;i<9;i+=ParticleStep)
                 {var dir=Screen(i*40+Range(-15,15),1);Emit(Puff,at+dir*.2f,.42f,.85f,Range(.45f,.7f),With(Color.Lerp(tint,Color.white,.72f),.9f),With(Color.white,0),velocity:dir*Range(1.5f,3.2f)+Up*.6f,drag:3.2f,k0:0,k1:1,seed:Range(0,1),fadeFrom:.35f);}
-                for(var i=0;i<8;i++)
+                for(var i=0;i<8;i+=ParticleStep)
                 {var dir=Screen(Range(30,150),1);Emit(Petal,at,.16f,.10f,Range(.7f,1.1f),tint,With(tint,0),velocity:dir*Range(2.5f,5),gravity:-7,drag:1.2f,spin:Range(-10,10),rotation:Range(0,360),fadeFrom:.6f);}
             }
             else
             {
                 Emit(Pillar,at+Up*.6f,1.2f,1.6f,1f,With(Cream,.6f),With(Cream,0),light:1,aspect:.5f,fadeIn:.15f,fadeFrom:.4f);
-                for(var i=0;i<12;i++)
+                for(var i=0;i<12;i+=ParticleStep)
                     Emit(Petal,at+Wide(Range(-.6f,.6f),Range(-.3f,.3f))+Up*Range(-.8f,.8f),.14f,.08f,Range(.9f,1.5f),Cream,With(tint,0),velocity:Up*Range(.8f,2.2f)+Screen(Range(0,360),.5f),drag:.6f,sway:Range(-2,2),spin:Range(-5,5),rotation:Range(0,360),delay:Range(0,.35f),fadeFrom:.5f);
             }
-            for(var i=0;i<8;i++)Emit(Sparkle,at+Screen(Range(0,360),Range(.2f,1.1f)),.18f,0,Range(.35f,.7f),Color.white,tint,light:1,velocity:Up*Range(.3f,1.4f),delay:Range(0,.25f),spin:Range(-4,4));
+            for(var i=0;i<8;i+=ParticleStep)Emit(Sparkle,at+Screen(Range(0,360),Range(.2f,1.1f)),.18f,0,Range(.35f,.7f),Color.white,tint,light:1,velocity:Up*Range(.3f,1.4f),delay:Range(0,.25f),spin:Range(-4,4));
         }
 
         /// <summary>A companion knocked down (not gone: a won fight brings them back). Dust where the body meets the stone,
         /// then a few small stars turning over where the head came to rest: the after-beat of the fall.</summary>
         public void KnockDown(Vector3 ground,Vector3 head,Color tint)
         {
-            for(var i=0;i<6;i++)
+            for(var i=0;i<6;i+=ParticleStep)
             {var dir=Wide(Range(-1,1),Range(-.4f,.4f)).normalized;Emit(Puff,ground+Up*.12f+dir*.3f,.24f,.7f,Range(.35f,.5f),With(Cream,.7f),With(Cream,0),velocity:dir*Range(1,2.2f)+Up*Range(.2f,.6f),drag:3,k0:.05f,k1:1,seed:Range(0,1));}
             Emit(Ring,ground,.3f,1.3f,.3f,With(Color.white,.7f),With(tint,0),light:1,k0:.3f,k1:1,facing:Facing.Ground,fadeFrom:.3f);
-            for(var i=0;i<3;i++)
+            for(var i=0;i<3;i+=ParticleStep)
             {
                 var a=i*120f;
                 Emit(Sparkle,head+Up*.35f+Screen(a,.36f),.24f,.14f,.5f,Color.white,Gold,light:1,velocity:Screen(a+90,.9f),spin:Range(3,5),delay:.06f+i*.04f,fadeIn:.15f,fadeFrom:.6f);
@@ -206,7 +220,7 @@ namespace RogueTactics.Presentation.Gfx
         /// <summary>Feet leaving or meeting stone.</summary>
         public void Dust(Vector3 ground,float amount=1)
         {
-            for(var i=0;i<3;i++)
+            for(var i=0;i<3;i+=ParticleStep)
             {var dir=Wide(Range(-1,1),Range(-.3f,.3f)).normalized;Emit(Puff,ground+Up*.12f+dir*.2f,.16f*amount,.42f*amount,Range(.3f,.5f),With(Cream,.5f),With(Cream,0),velocity:dir*Range(.5f,1.3f)+Up*Range(.2f,.6f),drag:3,k0:.1f,k1:1,seed:Range(0,1));}
         }
 
@@ -214,7 +228,7 @@ namespace RogueTactics.Presentation.Gfx
         public void Slam(Vector3 ground,Color tint)
         {
             Emit(Ring,ground,.5f,2.4f,.34f,Color.white,tint,light:1,k0:.2f,k1:1,facing:Facing.Ground,fadeFrom:.3f);
-            for(var i=0;i<8;i++)
+            for(var i=0;i<8;i+=ParticleStep)
             {var a=i*45+Range(-15,15);var dir=Wide(Mathf.Cos(a*Mathf.Deg2Rad),Mathf.Sin(a*Mathf.Deg2Rad));Emit(Puff,ground+Up*.15f+dir*.5f,.3f,.8f,Range(.4f,.65f),With(Cream,.75f),With(Cream,0),velocity:dir*Range(1.5f,3)+Up*Range(.4f,1),drag:3,k0:.05f,k1:1,seed:Range(0,1));}
         }
 
@@ -228,7 +242,7 @@ namespace RogueTactics.Presentation.Gfx
             Emit(Streak,at-dir*1.1f,.95f,.70f,.26f,With(tint,.95f),With(tint,0),light:1,velocity:dir*16,drag:14,facing:Facing.Velocity,aspect:4.2f,fadeFrom:.35f);
             Emit(Streak,at-dir*1.1f,.62f,.40f,.20f,Color.white,With(Color.white,0),light:1,velocity:dir*16,drag:14,facing:Facing.Velocity,aspect:6,fadeFrom:.45f);
             Emit(Streak,at-dir*.9f+across*.28f,.42f,.20f,.18f,With(Color.white,.7f),With(tint,0),light:1,velocity:dir*13,drag:14,facing:Facing.Velocity,aspect:6,fadeFrom:.4f,delay:.03f);
-            for(var i=0;i<9;i++)
+            for(var i=0;i<9;i+=ParticleStep)
             {
                 var along=Range(-.8f,.8f);var spray=Screen(degrees+Range(-25,25),1);
                 Emit(Streak,at+dir*along,.22f,.04f,Range(.18f,.32f),Color.white,tint,light:1,velocity:spray*Range(5,11),drag:5,facing:Facing.Velocity,aspect:2.4f,delay:Range(0,.06f));
@@ -243,9 +257,9 @@ namespace RogueTactics.Presentation.Gfx
             Emit(Glow,at,.8f,2.2f*Mathf.Lerp(.6f,1,soft),.30f,With(tint,.65f*soft),With(tint,0),light:1,fadeFrom:.2f);
             Emit(Rune,at,.7f,2.3f,.42f,With(Color.Lerp(Color.white,tint,Mathf.Lerp(1,.35f,soft)),Mathf.Lerp(.6f,1,soft)),With(tint,.8f*Mathf.Lerp(.6f,1,soft)),light:1,k0:0,k1:.22f,fadeFrom:.35f);
             Emit(Ring,at,.5f,2.6f,.34f,With(tint,.9f),With(tint,0),light:1,k0:.2f,k1:1,fadeFrom:.3f,delay:.04f);
-            for(var i=0;i<10;i++)
+            for(var i=0;i<10;i+=ParticleStep)
             {var dir=Screen(i*36+Range(-12,12),1);Emit(Shard,at+dir*.35f,.24f,.05f,Range(.38f,.6f),Color.white,tint,light:1,velocity:dir*Range(4,8.5f),drag:3.2f,spin:Range(-10,10),rotation:Range(0,360),fadeFrom:.6f);}
-            for(var i=0;i<6;i++)
+            for(var i=0;i<6;i+=ParticleStep)
             {var dir=Screen(Range(0,360),1);Emit(Glow,at+dir*Range(.5f,1.1f),.36f,.05f,Range(.3f,.45f),With(tint,.9f),With(tint,0),light:1,velocity:dir*Range(.8f,2));}
         }
 
@@ -258,7 +272,7 @@ namespace RogueTactics.Presentation.Gfx
             Emit(Streak,at-d*.6f,.48f,.30f,.22f,Color.white,With(tint,0),light:1,velocity:d*18,drag:9,facing:Facing.Velocity,aspect:9,fadeFrom:.4f);
             Emit(Glow,at,.3f,.9f,.16f,With(tint,.7f),With(tint,0),light:1,fadeFrom:.2f);
             Emit(Streak,at+d*.9f,.30f,.06f,.24f,Color.white,tint,light:1,velocity:d*8,drag:7,facing:Facing.Velocity,aspect:7,fadeFrom:.4f);
-            for(var i=0;i<7;i++)
+            for(var i=0;i<7;i+=ParticleStep)
                 Emit(Petal,at,.15f,.08f,Range(.5f,.85f),Leaf,With(Leaf,0),velocity:d*Range(1.5f,4.5f)+Screen(Range(0,360),1.6f),gravity:-5,drag:1.5f,spin:Range(-10,10),rotation:Range(0,360),fadeFrom:.6f);
         }
 
@@ -268,9 +282,9 @@ namespace RogueTactics.Presentation.Gfx
         {
             Dust(fromGround,.8f);
             var dir=toGround-fromGround;dir.y=0;var length=dir.magnitude;
-            if(length>.01f)for(var i=0;i<3;i++)Emit(Streak,fromGround+Up*(.35f+i*.25f)+dir*.25f,length*.45f,length*.2f,.24f,With(Color.white,.8f),With(tint,0),light:1,velocity:dir/length*6,drag:5,facing:Facing.Velocity,aspect:1,delay:i*.03f,fadeFrom:.3f);
+            if(length>.01f)for(var i=0;i<3;i+=ParticleStep)Emit(Streak,fromGround+Up*(.35f+i*.25f)+dir*.25f,length*.45f,length*.2f,.24f,With(Color.white,.8f),With(tint,0),light:1,velocity:dir/length*6,drag:5,facing:Facing.Velocity,aspect:1,delay:i*.03f,fadeFrom:.3f);
             Emit(Ring,toGround,.3f,1.1f,.36f,With(Color.white,.7f),With(tint,0),light:1,k1:1,facing:Facing.Ground,fadeFrom:.35f,delay:.18f);
-            for(var i=0;i<4;i++)Emit(Sparkle,toGround+Up*Range(.4f,1.2f)+Wide(Range(-.5f,.5f),Range(-.2f,.2f)),.16f,0,Range(.35f,.5f),Color.white,tint,light:1,delay:Range(.18f,.32f),spin:Range(-3,3));
+            for(var i=0;i<4;i+=ParticleStep)Emit(Sparkle,toGround+Up*Range(.4f,1.2f)+Wide(Range(-.5f,.5f),Range(-.2f,.2f)),.16f,0,Range(.35f,.5f),Color.white,tint,light:1,delay:Range(.18f,.32f),spin:Range(-3,3));
         }
 
         /// <summary>Going down a floor, at one companion's feet: a ring opens on the stone, a soft column of light rises
@@ -279,7 +293,7 @@ namespace RogueTactics.Presentation.Gfx
         {
             Emit(Ring,ground,.3f,1.6f,.5f,With(Color.white,.8f),With(tint,0),light:1,k1:1,facing:Facing.Ground,fadeFrom:.4f);
             Emit(Pillar,ground+Up*1.4f,1.2f,1.5f,.7f,With(tint,.45f),With(tint,0),light:1,aspect:.55f,fadeIn:.2f,fadeFrom:.45f);
-            for(var i=0;i<8;i++)
+            for(var i=0;i<8;i+=ParticleStep)
                 Emit(Sparkle,ground+Wide(Range(-.6f,.6f),Range(-.25f,.25f))+Up*Range(1.6f,2.6f),.14f,.04f,Range(.5f,.7f),Color.white,tint,light:1,velocity:Up*-Range(2f,3.2f),delay:Range(0,.3f),spin:Range(-3,3),fadeIn:.15f);
         }
         /// <summary>Arriving on a floor: a ring and a little dust where a companion lands.</summary>
@@ -300,18 +314,18 @@ namespace RogueTactics.Presentation.Gfx
         public void Swoosh(Vector3 from,Vector3 to,Color tint)
         {
             var dir=to-from;var length=dir.magnitude;if(length<.01f)return;
-            for(var i=0;i<5;i++)Emit(Streak,from+dir*(.2f+i*.1f)+Up*Range(-.45f,.45f),length*.5f,length*.22f,.22f,i%2==0?Color.white:tint,With(tint,0),light:1,velocity:dir/length*7,drag:5,facing:Facing.Velocity,aspect:1,delay:i*.015f,fadeFrom:.3f);
+            for(var i=0;i<5;i+=ParticleStep)Emit(Streak,from+dir*(.2f+i*.1f)+Up*Range(-.45f,.45f),length*.5f,length*.22f,.22f,i%2==0?Color.white:tint,With(tint,0),light:1,velocity:dir/length*7,drag:5,facing:Facing.Velocity,aspect:1,delay:i*.015f,fadeFrom:.3f);
         }
 
         /// <summary>The encounter is won.</summary>
         public void Celebrate(Vector3 centre)
         {
-            for(var i=0;i<26;i++)
+            for(var i=0;i<26;i+=ParticleStep)
             {
                 var tint=i%3==0?Gold:i%3==1?Rose:Cream;
                 Emit(Petal,centre+Wide(Range(-4,4),Range(-2,2))+Up*Range(2.5f,5),.17f,.12f,Range(1.6f,2.6f),tint,With(tint,0),velocity:Screen(Range(200,340),Range(.6f,1.6f)),gravity:-1.2f,drag:.8f,sway:Range(-2,2),spin:Range(-6,6),rotation:Range(0,360),delay:Range(0,.6f),fadeIn:.1f,fadeFrom:.7f);
             }
-            for(var i=0;i<14;i++)Emit(Sparkle,centre+Wide(Range(-4,4),Range(-2,2))+Up*Range(.5f,4),.24f,0,Range(.5f,.9f),Color.white,Gold,light:1,delay:Range(0,.9f),spin:Range(-3,3));
+            for(var i=0;i<14;i+=ParticleStep)Emit(Sparkle,centre+Wide(Range(-4,4),Range(-2,2))+Up*Range(.5f,4),.24f,0,Range(.5f,.9f),Color.white,Gold,light:1,delay:Range(0,.9f),spin:Range(-3,3));
         }
 
         public void After(float seconds,Action run){jobs.Add(new Job{Delay=seconds,Run=run});}
@@ -382,7 +396,7 @@ namespace RogueTactics.Presentation.Gfx
 
         private void Drift(float dt)
         {
-            if(!Ambient)return;ambientClock-=dt;if(ambientClock>0)return;ambientClock=Range(.22f,.5f);
+            if(!Ambient || ReducedMotion)return;ambientClock-=dt;if(ambientClock>0)return;ambientClock=Range(.22f,.5f);
             var at=AmbientCentre+Wide(Range(-AmbientRadius,AmbientRadius),Range(-AmbientRadius,AmbientRadius))+Up*Range(1,7);
             if(random.Next(3)==0)Emit(Glow,at,.07f,.11f,Range(3,5),With(Cream,.0f),With(Gold,.55f),light:1,velocity:Up*Range(.1f,.3f)+Right*Range(-.2f,.2f),sway:Range(-1,1),fadeIn:.3f,fadeFrom:.6f);
             else {var tint=random.Next(2)==0?Cream:new Color(1,.86f,.90f);

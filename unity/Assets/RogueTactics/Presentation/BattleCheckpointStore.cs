@@ -74,26 +74,31 @@ namespace RogueTactics.Presentation
         }
 
         [Serializable]
-        private sealed class SavedSettings
+        internal sealed class SavedSettings
         {
-            public int format;
-            public int battleSpeed;
+            public int format=1;
+            public int battleSpeed=1;
+            // Zero follows the system default. One and two are explicit off and on.
+            public int reduceMotion;
         }
 
         private string SettingsPath=>Path.Combine(Path.GetDirectoryName(path),"settings.json");
 
-        internal int ReadBattleSpeed()
+        internal SavedSettings ReadSettings()
         {
             try
             {
                 var settings=JsonUtility.FromJson<SavedSettings>(File.ReadAllText(SettingsPath));
-                return settings?.format==1 && settings.battleSpeed==2?2:1;
+                if(settings?.format!=1)return new SavedSettings();
+                settings.battleSpeed=settings.battleSpeed==2?2:1;
+                if(settings.reduceMotion<0 || settings.reduceMotion>2)settings.reduceMotion=0;
+                return settings;
             }
-            catch(Exception error) when(IsFileAccessError(error) || error is ArgumentException) { return 1; }
+            catch(Exception error) when(IsFileAccessError(error) || error is ArgumentException) { return new SavedSettings(); }
         }
 
-        internal bool TryWriteBattleSpeed(int speed)
-            => TryWriteJson(SettingsPath,JsonUtility.ToJson(new SavedSettings{format=1,battleSpeed=speed}));
+        internal bool TryWriteSettings(SavedSettings settings)
+            => TryWriteJson(SettingsPath,JsonUtility.ToJson(settings));
 
         [Serializable]
         internal sealed class HistoryEntry
