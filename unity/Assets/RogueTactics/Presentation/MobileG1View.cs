@@ -104,6 +104,8 @@ namespace RogueTactics.Presentation
             if(battleStore==null && Session.EncounterCount>1 && AutonomousProduct && Application.isMobilePlatform && !Application.isEditor)
                 battleStore=new BattleCheckpointStore(System.IO.Path.Combine(Application.persistentDataPath,"battle.json"));
             UseVictoryRecovery |= AutonomousProduct && Application.isMobilePlatform && !Application.isEditor;
+            BattlePlaybackRate=battleStore?.ReadBattleSpeed()??1;
+            RefreshBattleSpeedLabel();
             RestoreBattleOnStartup();
             RefreshPreviousRoomRecord();
             if(previousRoomSummary!=null)RefreshAutonomousHud();
@@ -600,7 +602,7 @@ namespace RogueTactics.Presentation
                     guardLink.gameObject.SetActive(!EventMotion);if(!EventMotion)Link(guardLink,positions[e.Actor],positions[e.Target]);break;
                 case EventKind.Damage:case EventKind.Counter:case EventKind.Heal:
                     hp[e.Target]=e.HpAfter;ShowImpactRelation(e);floating.text=HeroName(e.Target)+"  "+(e.Kind==EventKind.Heal?"+":"−")+e.Amount;floating.color=e.Kind==EventKind.Heal?Jade:e.Kind==EventKind.Counter?Gold:new Color(1,.65f,.56f);
-                    floatUntil=Time.unscaledTime+1;
+                    floatUntil=Time.unscaledTime+1f/ActiveBattlePlaybackRate;
                     actionLink.gameObject.SetActive(!EventMotion);if(!EventMotion)Link(actionLink,positions[e.Actor],positions[e.Target]);
                     if((e.Tags & EventTags.Guarded)!=0)captions.Add("守護でダメージ軽減");break;
                 case EventKind.Death:if(Session.Replay.State.Find(e.Target)?.Kind==EnemyKind.Guardian)ShowDanger(Array.Empty<GridPosition>());dead.Add(e.Target);actionLink.gameObject.SetActive(false);ghost.gameObject.SetActive(false);if(e.Target==shownGuard?.Actor || e.Target==shownGuard?.Target)ClearShownGuard();hp[e.Target]=0;pawns[e.Target].gameObject.SetActive(false);badges[e.Target].alpha=.45f;break;

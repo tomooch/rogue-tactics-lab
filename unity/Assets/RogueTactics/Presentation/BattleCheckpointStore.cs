@@ -74,6 +74,28 @@ namespace RogueTactics.Presentation
         }
 
         [Serializable]
+        private sealed class SavedSettings
+        {
+            public int format;
+            public int battleSpeed;
+        }
+
+        private string SettingsPath=>Path.Combine(Path.GetDirectoryName(path),"settings.json");
+
+        internal int ReadBattleSpeed()
+        {
+            try
+            {
+                var settings=JsonUtility.FromJson<SavedSettings>(File.ReadAllText(SettingsPath));
+                return settings?.format==1 && settings.battleSpeed==2?2:1;
+            }
+            catch(Exception error) when(IsFileAccessError(error) || error is ArgumentException) { return 1; }
+        }
+
+        internal bool TryWriteBattleSpeed(int speed)
+            => TryWriteJson(SettingsPath,JsonUtility.ToJson(new SavedSettings{format=1,battleSpeed=speed}));
+
+        [Serializable]
         internal sealed class HistoryEntry
         {
             public string when,room,note,outcome,hp,hash,attempt;

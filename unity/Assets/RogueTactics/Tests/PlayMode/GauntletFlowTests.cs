@@ -289,6 +289,67 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator BattleSpeedPersistsAndKeepsTheSameDisplayedFight()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder,"settings.json"),"{");
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Assert.That(view.BattlePlaybackRate,Is.EqualTo(1));
+                var timeScale=Time.timeScale;
+                var started=Time.realtimeSinceStartup;
+                Press(view,"Start");
+                yield return WaitBattle(view,false);
+                var normalDuration=Time.realtimeSinceStartup-started;
+                Assert.That(view.Session.Replay.State.Outcome,Is.EqualTo(Outcome.Victory));
+                Assert.That(view.Busy,Is.False);
+                var hash=view.Session.Replay.Hash();
+                var events=view.DisplayedEvents.Select(e=>e.Serialize()).ToArray();
+                Assert.That(events,Is.EqualTo(view.Session.Replay.Events.Select(e=>e.Serialize())));
+
+                yield return null;
+                Press(view,"Details");yield return null;
+                Press(view,"PresentationSettings");yield return null;
+                Press(view,"BattleSpeed");
+                Assert.That(view.Button("BattleSpeed").transform.Find("Label").GetComponent<Text>().text,Does.Contain("2倍"));
+
+                // Create a fresh attempt while retaining the same device settings.
+                File.Delete(Path.Combine(folder,"battle.json"));
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Assert.That(view.BattlePlaybackRate,Is.EqualTo(2));
+                Assert.That(Time.timeScale,Is.EqualTo(timeScale));
+                Press(view,"Start");yield return null;
+                Press(view,"Play");
+                Assert.That(view.Paused,Is.True);
+                var pausedState=view.Session.Replay.State.Serialize();
+                var pausedCursor=view.DisplayedEvents.Count;
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(view.Session.Replay.State.Serialize(),Is.EqualTo(pausedState));
+                Assert.That(view.DisplayedEvents.Count,Is.EqualTo(pausedCursor));
+                started=Time.realtimeSinceStartup;
+                Press(view,"Play");
+                yield return WaitBattle(view,false);
+                Assert.That(view.Busy,Is.False);
+                Assert.That(view.Session.Replay.Hash(),Is.EqualTo(hash));
+                Assert.That(view.DisplayedEvents.Select(e=>e.Serialize()),Is.EqualTo(events));
+                Assert.That(Time.realtimeSinceStartup-started,Is.LessThan(normalDuration*.8f));
+                Assert.That(Time.timeScale,Is.EqualTo(timeScale));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DiskCheckpointRestoresPausedHudAndTerminalResult()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
@@ -767,12 +828,22 @@ namespace RogueTactics.Tests
             var source=new MobileG1Session(5);
             source.LoadEncounter(2);
             source.Start("");
-            source.Advance();
             var target=new RenderTexture(390,844,24);
             MobileG1View view=null;
             try
             {
                 Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                File.WriteAllText(Path.Combine(folder,"settings.json"),"{\"format\":1,\"battleSpeed\":2}");
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Assert.That(view.BattlePlaybackRate,Is.EqualTo(2));
+                Press(view,"Play");
+                var warningDeadline=Time.realtimeSinceStartup+15;
+                while((view.Busy || view.Auto) && Time.realtimeSinceStartup<warningDeadline)yield return null;
+                source.Advance();
+                Assert.That(view.Paused,Is.True,"Fast playback stops on the first guardian warning");
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.That(view.Session.Replay.Hash(),Is.EqualTo(source.Replay.Hash()));
+
                 yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
                 var tiles=view.FieldCamera.GetComponent<RogueTactics.Presentation.Gfx.HqDangerTiles>();
                 Assert.That(tiles.Count,Is.EqualTo(source.Replay.State.Telegraphed.Count));

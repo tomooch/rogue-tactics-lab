@@ -41,7 +41,7 @@ namespace RogueTactics.Presentation
 
         private void AnimateJuice()
         {
-            var dt=Paused?0:Time.unscaledDeltaTime;
+            var dt=Paused?0:BattlePresentationDelta;
             for(var i=eventNumbers.Count-1;i>=0;i--)
             {
                 var n=eventNumbers[i];n.Age+=dt;var t=n.Age/.95f;
@@ -52,7 +52,7 @@ namespace RogueTactics.Presentation
                 n.Label.rectTransform.localScale=Vector3.one*pop;
                 var c=n.Label.color;c.a=t>.62f?1-(t-.62f)/.38f:1;n.Label.color=c;
             }
-            foreach(var bar in cardHealth.Values.Concat(hpBars.Values))Lag(bar);
+            foreach(var bar in cardHealth.Values.Concat(hpBars.Values))Lag(bar,dt);
             YieldMapToCast();
             // Later intents flow toward their targets; the next actor's solid arc stays still.
             foreach(var g in roundIntents)if(g.Dashed && g.gameObject.activeInHierarchy){g.DashPhase=Time.unscaledTime*18;g.SetVerticesDirty();}
@@ -70,7 +70,7 @@ namespace RogueTactics.Presentation
         }
         private bool Overlap(RectTransform r,UnityEngine.Rect area)
         {var corners=new Vector3[4];r.GetWorldCorners(corners);var a=(Vector2)Field.InverseTransformPoint(corners[0]);var b=(Vector2)Field.InverseTransformPoint(corners[2]);return UnityEngine.Rect.MinMaxRect(Mathf.Min(a.x,b.x),Mathf.Min(a.y,b.y),Mathf.Max(a.x,b.x),Mathf.Max(a.y,b.y)).Overlaps(area);}
-        private void Lag(Image bar)
+        private void Lag(Image bar,float dt)
         {
             if(bar==null)return;
             if(!healthLag.TryGetValue(bar,out var lag))
@@ -86,8 +86,8 @@ namespace RogueTactics.Presentation
             {
                 // Hold the lost segment briefly so the eye catches it, then drain.
                 var hold=lagHold.TryGetValue(bar,out var h)?h:.35f;
-                if(hold>0)lagHold[bar]=hold-Time.unscaledDeltaTime;
-                else shown=Mathf.MoveTowards(shown,width,Time.unscaledDeltaTime*Mathf.Max(14,(shown-width)*3));
+                if(hold>0)lagHold[bar]=hold-dt;
+                else shown=Mathf.MoveTowards(shown,width,dt*Mathf.Max(14,(shown-width)*3));
             }
             r.sizeDelta=new Vector2(shown,target.sizeDelta.y);
         }

@@ -46,7 +46,7 @@ namespace RogueTactics.Presentation
         }
         private void BuildEffects()
         {
-            vfx=HqVfx.Create(FieldCamera,()=>Paused);if(vfx==null)return;
+            vfx=HqVfx.Create(FieldCamera,()=>Paused,()=>ActiveBattlePlaybackRate);if(vfx==null)return;
             vfx.AmbientCentre=BattleCenter();vfx.Ambient=HqWorld;
             foreach(var pair in pawns){var spirit=pair.Value.GetComponent<HqCreatureAnim>();if(spirit!=null)spirits[pair.Key]=spirit;}
         }
@@ -268,9 +268,9 @@ namespace RogueTactics.Presentation
         private void AnimatePoses()
         {
             if(FieldCamera==null)return;
-            var frame=Time.unscaledDeltaTime;var dt=Paused?0:frame;
+            var frame=BattlePresentationDelta;var dt=Paused?0:frame;
             // Hit-stop: the cast holds its pose for a few frames when a blow lands.
-            if(hitStop>0){hitStop-=frame;dt=0;}
+            if(hitStop>0){hitStop-=dt;dt=0;}
             var right=FieldCamera.transform.right;
             TickRising(dt);
             foreach(var pair in pawns)

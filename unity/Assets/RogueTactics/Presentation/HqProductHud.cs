@@ -17,6 +17,24 @@ namespace RogueTactics.Presentation
         private string shownActor="", reaction="";
         private Text orderLabel;
         private bool reducedEffects;
+        public int BattlePlaybackRate { get; private set; }=1;
+        private int ActiveBattlePlaybackRate=>Session.Started && !IsExploring && !terminalSeen?BattlePlaybackRate:1;
+        private float BattlePresentationDelta=>Time.unscaledDeltaTime*ActiveBattlePlaybackRate;
+
+        private void ToggleBattlePlaybackRate()
+        {
+            var next=BattlePlaybackRate==1?2:1;
+            if(battleStore!=null && !battleStore.TryWriteBattleSpeed(next))
+            {
+                modalText.text="再生速度を保存できませんでした。";
+                return;
+            }
+            BattlePlaybackRate=next;
+            RefreshBattleSpeedLabel();
+        }
+
+        private void RefreshBattleSpeedLabel()
+            => buttons["BattleSpeed"].GetComponentInChildren<Text>().text="戦闘の再生 "+BattlePlaybackRate+"倍";
         private bool policyEditing;
         private Text policyHeading;
         private Image policyBackdrop, eventBackdrop;
@@ -73,6 +91,8 @@ namespace RogueTactics.Presentation
                 }
             }
             MakeButton(modal,"Effects","描画：通常",18,480,334,44,()=>{reducedEffects=!reducedEffects;if(AmbientOcclusion!=null)AmbientOcclusion.SetActive(!reducedEffects);if(runtimeProfile!=null)foreach(var effect in runtimeProfile.components)effect.active=!reducedEffects;var ambient=FindFirstObjectByType<HqAmbient>();if(ambient!=null)ambient.SetReduced(reducedEffects);buttons["Effects"].GetComponentInChildren<Text>().text=reducedEffects?"描画：軽量":"描画：通常";},13);
+            MakeButton(modal,"BattleSpeed","戦闘の再生 1倍",18,480,162,48,ToggleBattlePlaybackRate,13);
+            buttons["BattleSpeed"].gameObject.SetActive(false);
             MakeButton(modal,"Diagnostics","開発用コントロール",18,535,334,44,()=>{modalObject.SetActive(false);SetDeveloperMode(!DeveloperMode);},13);
         }
         private void LayoutProductHud(float w,float h,float fieldH)
@@ -99,6 +119,14 @@ namespace RogueTactics.Presentation
             ResizeButton("Close",18,height-58,w-56);
             buttons["Effects"].gameObject.SetActive(!result);buttons["Diagnostics"].gameObject.SetActive(!result);
             ResizeButton("Effects",18,height-166,w-56);ResizeButton("Diagnostics",18,height-112,w-56);
+            var speedVisible=!result && referenceFooter!=null && !DeveloperMode && referenceSettingsOpen;
+            buttons["BattleSpeed"].gameObject.SetActive(speedVisible);
+            if(speedVisible)
+            {
+                var width=(w-64)/2;
+                ResizeButton("Effects",18,height-166,width);
+                ResizeButton("BattleSpeed",26+width,height-166,width);
+            }
             if(referenceFooter!=null && !DeveloperMode)
             {
                 buttons["Effects"].gameObject.SetActive(!result && referenceSettingsOpen);buttons["Diagnostics"].gameObject.SetActive(!result && referenceSettingsOpen);

@@ -28,6 +28,7 @@ namespace RogueTactics.Presentation.Gfx
         public Camera View;
         /// <summary>Effects freeze with the battle when the player pauses.</summary>
         public Func<bool> IsPaused;
+        private Func<int> playbackRate;
         /// <summary>Drifting petals and motes over the board; purely atmosphere.</summary>
         public bool Ambient=true;public Vector3 AmbientCentre;public float AmbientRadius=9;
         public int Alive=>particles.Count;
@@ -43,11 +44,11 @@ namespace RogueTactics.Presentation.Gfx
         private readonly System.Random random=new System.Random(20261116);
         private Mesh mesh;private Material material;private float ambientClock;
 
-        public static HqVfx Create(Camera view,Func<bool> paused)
+        public static HqVfx Create(Camera view,Func<bool> paused,Func<int> rate=null)
         {
             var shader=Resources.Load<Shader>("Gfx/HqVfx");if(shader==null)return null;
             var host=new GameObject("Battle effects",typeof(MeshFilter),typeof(MeshRenderer));
-            var vfx=host.AddComponent<HqVfx>();vfx.View=view;vfx.IsPaused=paused;
+            var vfx=host.AddComponent<HqVfx>();vfx.View=view;vfx.IsPaused=paused;vfx.playbackRate=rate;
             vfx.material=new Material(shader){name="Procedural effects"};
             vfx.mesh=new Mesh{name="Effect quads"};vfx.mesh.MarkDynamic();
             host.GetComponent<MeshFilter>().sharedMesh=vfx.mesh;
@@ -337,7 +338,7 @@ namespace RogueTactics.Presentation.Gfx
         private void LateUpdate()
         {
             if(View==null||mesh==null)return;
-            var dt=IsPaused!=null&&IsPaused()?0:Mathf.Min(Time.unscaledDeltaTime,.05f);
+            var dt=IsPaused!=null&&IsPaused()?0:Mathf.Min(Time.unscaledDeltaTime,.05f)*(playbackRate?.Invoke()??1);
             if(dt>0)
             {
                 for(var i=jobs.Count-1;i>=0;i--){var job=jobs[i];job.Delay-=dt;if(job.Delay<=0){jobs.RemoveAt(i);job.Run();}else jobs[i]=job;}

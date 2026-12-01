@@ -20,7 +20,7 @@ namespace RogueTactics.Presentation
                 if(executingPlan.Kind==ActionKind.Move)
                 {actionLink.gameObject.SetActive(true);Link(actionLink,positions[e.Actor],target);}
                 var route=actionLink.GetComponent<MobileRouteGraphic>();route.Progress=0;
-                var elapsed=0f;while(elapsed<.38f){if(!Paused){elapsed+=Time.unscaledDeltaTime;route.Progress=Mathf.Clamp01(elapsed/.38f);}yield return null;}
+                var elapsed=0f;while(elapsed<.38f){if(!Paused){elapsed+=BattlePresentationDelta;route.Progress=Mathf.Clamp01(elapsed/.38f);}yield return null;}
                 route.Progress=1;yield break;
             }
             var hasActor=pawns.TryGetValue(e.Actor,out var actor);var hasTarget=pawns.TryGetValue(e.Target,out var targetRoot);
@@ -37,7 +37,7 @@ namespace RogueTactics.Presentation
             {
                 if(!Paused)
                 {
-                    elapsedMotion+=Time.unscaledDeltaTime;var t=Mathf.Clamp01(elapsedMotion/duration);var pulse=Mathf.Sin(t*Mathf.PI);
+                    elapsedMotion+=BattlePresentationDelta;var t=Mathf.Clamp01(elapsedMotion/duration);var pulse=Mathf.Sin(t*Mathf.PI);
                     if(e.Kind==EventKind.Move && hasActor)
                     {var destination=World(Shown(e.Position));var lift=executingPlan.Why==IntentReason.Leap?.95f:.16f;
                         actor.position=Vector3.Lerp(original,destination,t*t*(3-2*t))+Vector3.up*(pulse*lift);}
@@ -61,6 +61,6 @@ namespace RogueTactics.Presentation
             yield return PresentationDelay(.14f);
         }
         private IEnumerator PresentationDelay(float duration)
-        {var t=0f;while(t<duration){if(!Paused)t+=Time.unscaledDeltaTime;yield return null;}}
+        {var t=0f;while(t<duration){if(!Paused)t+=BattlePresentationDelta;yield return null;}}
     }
 }
