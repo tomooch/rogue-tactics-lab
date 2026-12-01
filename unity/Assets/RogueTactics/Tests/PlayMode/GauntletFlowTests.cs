@@ -1312,6 +1312,73 @@ namespace RogueTactics.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator KeyControlsRemainReachableOnThreePortraitSizes()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var sizes=new[]{
+                (Width:390,Height:844,Safe:new Rect(0,34,390,763)),
+                (Width:402,Height:874,Safe:new Rect(0,34,402,778)),
+                (Width:375,Height:667,Safe:new Rect(0,0,375,667))
+            };
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                foreach(var size in sizes)
+                {
+                    target.Release();
+                    target.width=size.Width;
+                    target.height=size.Height;
+                    view.SetTestSafeArea(size.Safe,size.Width,size.Height);
+                    yield return null;
+                    view.SetTestSafeArea(size.Safe,size.Width,size.Height);
+                    yield return null;
+                    var boundary=(RectTransform)view.SafeRoot.Find("Boundary");
+                    var portraits=(RectTransform)view.SafeRoot.Find("Companion portraits");
+                    var boardTop=Camera.main.WorldToViewportPoint(boundary.TransformPoint(0,boundary.rect.yMin,0)).y;
+                    var boardBottom=Camera.main.WorldToViewportPoint(portraits.TransformPoint(0,portraits.rect.yMax,0)).y;
+                    var fieldShare=boardTop-boardBottom;
+                    TestContext.WriteLine($"{size.Width}×{size.Height}: central field height {fieldShare:P1}");
+                    Assert.That(fieldShare,Is.GreaterThanOrEqualTo(.55f),$"Central field height on {size.Width}×{size.Height}");
+                    foreach(Transform card in portraits)
+                    {
+                        var health=card.Find("Actual HP")?.GetComponent<Text>();
+                        if(health==null)continue;
+                        var track=(RectTransform)card.Find("Health track");
+                        Assert.That(health.preferredWidth,Is.LessThanOrEqualTo(health.rectTransform.rect.width),card.name);
+                        Assert.That(health.preferredHeight,Is.LessThanOrEqualTo(health.rectTransform.rect.height+1),card.name);
+                        var overlapX=health.rectTransform.anchoredPosition.x<track.anchoredPosition.x+track.rect.width;
+                        var overlapY=health.rectTransform.anchoredPosition.y-health.rectTransform.rect.height<track.anchoredPosition.y;
+                        Assert.That(overlapX && overlapY,Is.False,$"{card.name} HP number covers the health bar");
+                    }
+                    Press(view,"Policy");
+                    yield return null;
+                    Press(view,"Protect");
+                    Press(view,"ClosePolicy");
+                    yield return null;
+                    Press(view,"Details");
+                    yield return null;
+                    Press(view,"PresentationSettings");
+                    yield return null;
+                    var enabled=view.HapticsEnabled;
+                    Press(view,"Haptics");
+                    Assert.That(view.HapticsEnabled,Is.EqualTo(!enabled),$"Settings on {size.Width}×{size.Height}");
+                    Press(view,"Close");
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
         [UnityTest,Timeout(1500000)]
         public IEnumerator FiveFloorExpeditionThroughDisplayedControls()
         {
