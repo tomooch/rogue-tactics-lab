@@ -33,7 +33,8 @@ namespace RogueTactics.Presentation
             {
                 format=FormatVersion,
                 rules=checkpoint.EntryHealth==null?FixedBattleRules:CarriedHealthRules,
-                entryHealth=checkpoint.EntryHealth?.Select(entry=>new SavedHealth{actor=entry.Key,hp=entry.Value}).ToArray(),
+                entryHealth=EncodeHealth(checkpoint.EntryHealth),
+                floorStart=EncodeHealth(checkpoint.FloorStartHealth),
                 room=checkpoint.EncounterIndex,
                 floor=checkpoint.FloorNumber,
                 preparing=!checkpoint.Started,
@@ -132,6 +133,17 @@ namespace RogueTactics.Presentation
             {format=1,items=new[]{entry}.Concat(previous.Take(HistoryLimit-1)).ToArray()}));
         }
 
+        private static SavedHealth[] EncodeHealth(IReadOnlyDictionary<string,int> health)
+            => health?.Select(entry=>new SavedHealth{actor=entry.Key,hp=entry.Value}).ToArray();
+
+        private static IReadOnlyDictionary<string,int> DecodeHealth(SavedHealth[] health)
+        {
+            if(health==null || health.Length!=4 ||
+                health.Any(entry=>entry==null || string.IsNullOrEmpty(entry.actor) || entry.hp<=0))
+                throw new ArgumentException("Invalid saved health");
+            return health.ToDictionary(entry=>entry.actor,entry=>entry.hp);
+        }
+
         public BattleCheckpointReadStatus Read(out BattleCheckpoint checkpoint)
         {
             checkpoint=null;
@@ -150,17 +162,11 @@ namespace RogueTactics.Presentation
                     throw new ArgumentException("Invalid or unsupported saved battle");
                 var input=record.inputs.Length==0?null:record.inputs[0]?.ToBattleInput(record.floor)
                     ?? throw new ArgumentException("Missing saved battle input");
-                IReadOnlyDictionary<string,int> health=null;
-                if(record.rules==CarriedHealthRules)
-                {
-                    if(record.entryHealth==null || record.entryHealth.Length!=4
-                        || record.entryHealth.Any(entry=>entry==null || string.IsNullOrEmpty(entry.actor) || entry.hp<=0))
-                        throw new ArgumentException("Invalid entry health");
-                    health=record.entryHealth.ToDictionary(entry=>entry.actor,entry=>entry.hp);
-                }
+                var health=record.rules==CarriedHealthRules?DecodeHealth(record.entryHealth):null;
+                var floorStart=record.floorStart==null || record.floorStart.Length==0?null:DecodeHealth(record.floorStart);
                 checkpoint=new BattleCheckpoint(record.room,(Preference)record.policy,record.steps,record.note,input,record.exploring
                     ? (record.exploration ?? throw new ArgumentException("Missing saved exploration")).ToFloorCheckpoint()
-                    : null,health,record.floor,!record.preparing,record.relic??"",record.rewardResolved,record.attempt??"");
+                    : null,health,record.floor,!record.preparing,record.relic??"",record.rewardResolved,record.attempt??"",floorStart);
                 return BattleCheckpointReadStatus.Loaded;
             }
             catch(ArgumentException)
@@ -205,6 +211,7 @@ namespace RogueTactics.Presentation
             public string note;
             public SavedInput[] inputs;
             public SavedHealth[] entryHealth;
+            public SavedHealth[] floorStart;
             public bool exploring;
             public SavedExploration exploration;
         }

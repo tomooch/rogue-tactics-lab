@@ -287,6 +287,29 @@ namespace RogueTactics.Presentation
             SaveSettledBattle();
         }
 
+        private bool CanRetryFloor=>UseVictoryRecovery && Session.CanRetryFloor &&
+            Session.Replay.State.Outcome==Outcome.Defeat;
+
+        private void RetryFloor()
+        {
+            if(!CanRetryFloor || !terminalSeen || Busy || IsExploring || modalObject.activeSelf)return;
+            var next=new MobileG1Session(Session.FloorNumber,Session.Relic);
+            next.LoadEncounter(0,Session.FloorStartHealth);
+            next.Select(Session.Preference);
+            if(battleStore!=null && !(next.FloorNumber==1?battleStore.TryClear():battleStore.TryWrite(next.CaptureBattle())))
+            {
+                ExpeditionSaveError=true;
+                Refresh();
+                return;
+            }
+            ExpeditionSaveError=false;
+            Session=next;
+            previousResultEncounter=-1;
+            if(Session.FloorNumber>1)SwitchFloor();
+            ResetProjection();
+            ResetBattleView();
+        }
+
         private bool ExpeditionSaveError;
         private bool ExpeditionCleared=>Session.FloorNumber==5 && NextEncounter==Session.EncounterCount &&
             Session.Replay.State.Outcome==Outcome.Victory;
@@ -318,6 +341,9 @@ namespace RogueTactics.Presentation
             ResetBattleView();
         }
 
+        private IEnumerable<Unit> ExplorersForMap => Session.Replay.State.Units.Any(unit=>!unit.Enemy && unit.Alive)
+            ?Session.Replay.State.Units:Session.EntryState.Units;
+
         private void SwitchFloor()
         {
             floorScenery.gameObject.SetActive(false);
@@ -326,7 +352,7 @@ namespace RogueTactics.Presentation
             firstFloorRuins.SetActive(false);
             floorMap=new FloorMap(Session.FloorNumber);
             battleOrigin=GauntletRooms.Origin(floorMap,Session.EncounterIndex);
-            displayedKnown=new HashSet<GridPosition>(new FloorTraveller(floorMap,Session.Replay.State.Units,battleOrigin).KnownCells);
+            displayedKnown=new HashSet<GridPosition>(new FloorTraveller(floorMap,ExplorersForMap,battleOrigin).KnownCells);
             floorScenery=HqFloorScenery.Build(floorMap,EnvironmentMeshes,RuinsTemplate,null);
             floorScenery.Reveal(floorMap,displayedKnown);
             Gfx.HqFloorLook.Apply(Session.FloorNumber,FieldCamera);

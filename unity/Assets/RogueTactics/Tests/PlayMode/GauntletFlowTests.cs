@@ -566,6 +566,47 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator RestoredDefeatRetriesFloorWithItsOriginalHealthAndRelic()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var initial=new Dictionary<string,int>{{"A",14},{"B",11},{"C",8},{"D",7}};
+            var depleted=initial.ToDictionary(pair=>pair.Key,pair=>1);
+            var source=new MobileG1Session(3,BattleRules.ThornCharm);
+            source.LoadEncounter(0,initial);
+            source.LoadEncounter(2,depleted);
+            source.Start("");
+            while(source.Replay.State.Outcome==Outcome.Active)source.Advance();
+            Assert.That(source.Replay.State.Outcome,Is.EqualTo(Outcome.Defeat));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                var retry=view.Button("RetryEncounter");
+                Assert.That(retry.GetComponentInChildren<Text>().text,Is.EqualTo("この階の最初から"));
+                Press(view,"RetryEncounter");
+                Assert.That(view.Session.FloorNumber,Is.EqualTo(3));
+                Assert.That(view.Session.EncounterIndex,Is.Zero);
+                Assert.That(view.Session.Started,Is.False);
+                Assert.That(view.Session.Relic,Is.EqualTo(BattleRules.ThornCharm));
+                Assert.That(view.Session.Replay.State.Units.Where(unit=>!unit.Enemy).ToDictionary(unit=>unit.Id,unit=>unit.Hp),
+                    Is.EqualTo(initial));
+                Assert.That(store.Read(out var saved),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                Assert.That(saved.EncounterIndex,Is.Zero);
+                Assert.That(saved.EntryHealth,Is.EqualTo(initial));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HistoryUsesTheLatestMatchingRoomAndPagesTheRecord()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

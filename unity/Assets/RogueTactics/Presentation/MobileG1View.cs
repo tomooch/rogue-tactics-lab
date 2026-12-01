@@ -430,7 +430,7 @@ namespace RogueTactics.Presentation
                     else if(ExplorationEnabled && checkpoint.EncounterIndex>0)
                     {
                         battleOrigin=GauntletRooms.Origin(floorMap,checkpoint.EncounterIndex);
-                        var currentRoom=new FloorTraveller(floorMap,Session.Replay.State.Units,battleOrigin);
+                        var currentRoom=new FloorTraveller(floorMap,ExplorersForMap,battleOrigin);
                         displayedKnown.UnionWith(currentRoom.KnownCells);
                         floorScenery.Reveal(floorMap,displayedKnown);
                     }

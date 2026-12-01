@@ -34,6 +34,8 @@ namespace RogueTactics.Presentation
         private EncounterState entryState;
         internal EncounterState EntryState=>entryState;
         private IReadOnlyDictionary<string,int> entryHealth;
+        internal IReadOnlyDictionary<string,int> FloorStartHealth { get; private set; }
+        internal bool CanRetryFloor=>FloorNumber==1 || FloorStartHealth!=null;
         private BattleInput correction;
         public Dictionary<Preference, MobileTrial> Trials { get; } = new Dictionary<Preference, MobileTrial>();
         public MobileG1Session(int floorNumber=1,string relic="")
@@ -106,6 +108,7 @@ namespace RogueTactics.Presentation
             var room=EncounterCount==1?entryState:Room(index);
             var next=partyHp==null?room:EncounterBuilder.Build(room,partyHp);
             entryHealth=partyHp==null?null:next.Units.Where(unit=>!unit.Enemy).ToDictionary(unit=>unit.Id,unit=>unit.Hp);
+            if(index==0)FloorStartHealth=entryHealth;
             entryState=next;
             EncounterIndex=index;
             Trials.Clear();
@@ -136,7 +139,7 @@ namespace RogueTactics.Presentation
         public BattleCheckpoint CaptureBattle(FloorCheckpoint floor=null)
         {
             if(!Started && FloorNumber==1)throw new InvalidOperationException("Start first");
-            return new BattleCheckpoint(EncounterIndex,Replay.InitialPreference,Replay.State.Step,Prediction,correction,floor,entryHealth,FloorNumber,Started,Relic,RewardResolved,AttemptId);
+            return new BattleCheckpoint(EncounterIndex,Replay.InitialPreference,Replay.State.Step,Prediction,correction,floor,entryHealth,FloorNumber,Started,Relic,RewardResolved,AttemptId,FloorStartHealth);
         }
 
         public void RestoreBattle(BattleCheckpoint checkpoint)
@@ -157,6 +160,12 @@ namespace RogueTactics.Presentation
                 throw new ArgumentException("Load the saved relic before restoring its battle",nameof(checkpoint));
             Relic=checkpoint.Relic;
             RewardResolved=checkpoint.RewardResolved;
+            if(checkpoint.FloorStartHealth!=null)
+            {
+                // Validate keys and HP bounds against the floor's initial party.
+                EncounterBuilder.Build(Room(0),checkpoint.FloorStartHealth);
+                FloorStartHealth=checkpoint.FloorStartHealth;
+            }
 
             Replay=restored;
             Preference=restored.Preference;
@@ -224,12 +233,13 @@ namespace RogueTactics.Presentation
         public string Relic { get; }
         public bool RewardResolved { get; }
         internal string AttemptId { get; }
+        internal IReadOnlyDictionary<string,int> FloorStartHealth { get; }
         public string EntryRelic => FloorNumber<3?"":string.Join(",",Relic.Split(',').Where(id=>RelicFloor(id)<FloorNumber));
         private static int RelicFloor(string id)
             => id==BattleRules.DawnDew || id==BattleRules.PilgrimBell?4:
                 id==BattleRules.PetalCrest || id==BattleRules.RingOfAccord?3:2;
 
-        public BattleCheckpoint(int encounterIndex,Preference initialPreference,int steps,string prediction,BattleInput input,FloorCheckpoint floor=null,IReadOnlyDictionary<string,int> entryHealth=null,int floorNumber=1,bool started=true,string relic="",bool rewardResolved=false,string attemptId="")
+        public BattleCheckpoint(int encounterIndex,Preference initialPreference,int steps,string prediction,BattleInput input,FloorCheckpoint floor=null,IReadOnlyDictionary<string,int> entryHealth=null,int floorNumber=1,bool started=true,string relic="",bool rewardResolved=false,string attemptId="",IReadOnlyDictionary<string,int> floorStartHealth=null)
         {
             if(steps<0 || steps>Rules.ActionLimit)throw new ArgumentOutOfRangeException(nameof(steps));
             if(input!=null && (input.At<0 || input.At>steps))throw new ArgumentException("The correction must be within the saved battle",nameof(input));
@@ -255,8 +265,13 @@ namespace RogueTactics.Presentation
             Prediction=prediction??"";
             Input=input;
             Floor=floor;
-            EntryHealth=entryHealth==null?null:new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(entryHealth.ToDictionary(entry=>entry.Key,entry=>entry.Value));
+            EntryHealth=CopyHealth(entryHealth);
+            FloorStartHealth=CopyHealth(floorStartHealth);
         }
+        private static IReadOnlyDictionary<string,int> CopyHealth(IReadOnlyDictionary<string,int> health)
+            => health==null?null:new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(
+                health.ToDictionary(entry=>entry.Key,entry=>entry.Value));
+
     }
 
     public sealed class MobileTrial

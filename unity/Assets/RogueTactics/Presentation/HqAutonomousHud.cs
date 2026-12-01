@@ -37,7 +37,7 @@ namespace RogueTactics.Presentation
             PrimaryFill("NewExpedition");
             buttons["NewExpedition"].gameObject.SetActive(false);
             MakeButton(modal,"RecordCompare","戦いの記録",218,6,134,48,()=>OpenDetails(true),13);
-            MakeButton(modal,"RecordRetry","もう一度試す",190,570,162,48,()=>{CloseReferenceMemo();modalObject.SetActive(false);SyncReferenceModal();ResetBaseline();},13);
+            MakeButton(modal,"RecordRetry","もう一度試す",190,570,162,48,()=>{CloseReferenceMemo();modalObject.SetActive(false);SyncReferenceModal();if(CanRetryFloor)RetryCurrentEncounter();else ResetBaseline();},13);
             StyleReferenceButton("RecordCompare",HudSymbol.Compare,Gold);
             StyleReferenceButton("RecordRetry",HudSymbol.Reset,new Color(.62f,.74f,.84f));
             optionalMemoCaption=Label(modal,"Optional memo","メモ（任意）",18,438,334,22,12,TextAnchor.MiddleLeft);
@@ -86,7 +86,7 @@ namespace RogueTactics.Presentation
             {
                 var width=(w-64)/2;
                 ResizeButton("Close",18,height-58,width);
-                PositionReferenceAction("RecordRetry",26+width,height-58,width,"もう一度試す");
+                PositionReferenceAction("RecordRetry",26+width,height-58,width,CanRetryFloor?"この階の最初から":"もう一度試す");
             }
             optionalMemoCaption.gameObject.SetActive(RecordMemoVisible);
             if(RecordMemoVisible)
@@ -160,7 +160,9 @@ namespace RogueTactics.Presentation
                     PositionReferenceAction("NewExpedition",12,SafeRoot.rect.height-58,SafeRoot.rect.width-140,"新しい遠征");
                     CenterPrimaryAction("NewExpedition");
                 }
-                PositionReferenceAction("RetryEncounter",12,SafeRoot.rect.height-58,110,"同じ戦い");
+                var retryWidth=CanRetryFloor?SafeRoot.rect.width-24:110;
+                PositionReferenceAction("RetryEncounter",12,SafeRoot.rect.height-58,retryWidth,CanRetryFloor?"この階の最初から":"同じ戦い");
+                if(CanRetryFloor)CenterPrimaryAction("RetryEncounter");
             }
             if(!AutonomousProduct)return;
             buttons["PolicyShortcut"].gameObject.SetActive(false);
