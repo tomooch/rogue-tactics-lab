@@ -117,6 +117,8 @@ namespace RogueTactics.Presentation
             {
                 cameraTransition++;
                 SetCameraWidth(ExplorationCameraWidth);
+                // The exploration offset comes from the settled victory frame, including an early advance.
+                FieldCamera.transform.position=CameraPosition(BattleCenter());
             }
             var entryCenter=PartyCenter();
             cameraFromParty=FieldCamera.transform.position-entryCenter;

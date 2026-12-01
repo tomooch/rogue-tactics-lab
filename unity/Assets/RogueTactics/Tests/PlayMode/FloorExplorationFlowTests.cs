@@ -106,6 +106,7 @@ namespace RogueTactics.Tests
             yield return SceneManager.LoadSceneAsync("HqExploration");yield return null;yield return null;
             var view=Object.FindFirstObjectByType<MobileG1View>();Assert.That(view.ExplorationEnabled,Is.True);
             var target=new RenderTexture(390,844,24);Camera.main.targetTexture=target;view.SetTestSafeArea(new Rect(0,34,390,763),390,844);
+            var camera=view.FieldCamera.transform.position;
             yield return Capture("floor-initial");var initialMapVertices=Object.FindFirstObjectByType<FloorMapGraphic>().canvasRenderer.GetMesh().vertexCount;
             LogAssert.Expect(LogType.Log,new Regex("^HQ_FRAME_METRICS \\{"));
             LogAssert.Expect(LogType.Log,"MOBILE_G1_RESULT ProtectAnchor e6f35225a2e812bc9e1e12521abb2ae94546650fceb8b8e64e2bf3950718b15d");
@@ -116,10 +117,15 @@ namespace RogueTactics.Tests
             var deadline=Time.realtimeSinceStartup+55;
             while((view.Session.Replay.State.Outcome==Outcome.Active || view.Busy) && Time.realtimeSinceStartup<deadline)yield return null;
             Assert.That(view.Busy,Is.False);Assert.That(view.Session.Replay.Hash(),Is.EqualTo("e6f35225a2e812bc9e1e12521abb2ae94546650fceb8b8e64e2bf3950718b15d"));
-            var camera=view.FieldCamera.transform.position;var zoom=view.FieldCamera.orthographicSize;
             var original=view.Session.Replay.State.Units.Where(u=>!u.Enemy && u.Alive).ToDictionary(u=>u.Id,u=>GameObject.Find("Fixture "+u.Id).transform.position);
-            var hash=view.Session.Replay.Hash();yield return Capture("floor-before-exploration");Press(view,"Explore");
+            var hash=view.Session.Replay.Hash();yield return Capture("floor-before-exploration");
+            var victoryWidth=2*view.FieldCamera.orthographicSize*view.FieldCamera.aspect;
+            Assert.That(victoryWidth,Is.LessThan(14.99f),"Advance while the victory camera is still returning");
+            Assert.That(Vector3.Distance(view.FieldCamera.transform.position,camera),Is.GreaterThan(.001f));
+            Press(view,"Explore");
             Assert.That(view.IsExploring,Is.True);Assert.That(view.FieldCamera.transform.position,Is.EqualTo(camera));
+            var zoom=view.FieldCamera.orthographicSize;
+            Assert.That(2*zoom*view.FieldCamera.aspect,Is.EqualTo(18.75f).Within(.001f));
             foreach(var actor in original)Assert.That(GameObject.Find("Fixture "+actor.Key).transform.position,Is.EqualTo(actor.Value));
             Assert.That(view.Exploration.Party.Count,Is.EqualTo(4));Assert.That(GameObject.Find("Exploration room 2"),Is.Null,"Unknown room must not render");
             yield return Capture("floor-entry");Tap(view,new GridPosition(5,3));deadline=Time.realtimeSinceStartup+5;
