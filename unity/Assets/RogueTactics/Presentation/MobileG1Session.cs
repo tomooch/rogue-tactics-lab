@@ -234,7 +234,9 @@ namespace RogueTactics.Presentation
         public bool RewardResolved { get; }
         internal string AttemptId { get; }
         internal IReadOnlyDictionary<string,int> FloorStartHealth { get; }
-        public string EntryRelic => FloorNumber<3?"":string.Join(",",Relic.Split(',').Where(id=>RelicFloor(id)<FloorNumber));
+        public string EntryRelic => RelicsBeforeFloor(FloorNumber,Relic);
+        internal static string RelicsBeforeFloor(int floor,string relic)
+            => floor<3?"":string.Join(",",relic.Split(',').Where(id=>RelicFloor(id)<floor));
         private static int RelicFloor(string id)
             => id==BattleRules.DawnDew || id==BattleRules.PilgrimBell?4:
                 id==BattleRules.PetalCrest || id==BattleRules.RingOfAccord?3:2;

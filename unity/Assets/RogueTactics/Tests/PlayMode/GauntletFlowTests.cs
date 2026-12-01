@@ -566,6 +566,45 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator IncompatibleBattleKeepsTheEntryPointOfItsFloor()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var path=Path.Combine(folder,"battle.json");
+            var store=new BattleCheckpointStore(path);
+            var initial=new Dictionary<string,int>{{"A",14},{"B",11},{"C",8},{"D",7}};
+            var source=new MobileG1Session(3,BattleRules.ThornCharm);
+            source.LoadEncounter(0,initial);
+            source.LoadEncounter(2,initial.ToDictionary(pair=>pair.Key,pair=>1));
+            source.Start("");
+            source.Advance();
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                var incompatible=File.ReadAllText(path).Replace("\"rules\":2","\"rules\":99");
+                Assert.That(incompatible,Does.Contain("\"rules\":99"));
+                File.WriteAllText(path,incompatible);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Assert.That(view.Session.FloorNumber,Is.EqualTo(3));
+                Assert.That(view.Session.EncounterIndex,Is.Zero);
+                Assert.That(view.Session.Started,Is.False);
+                Assert.That(view.Session.Relic,Is.EqualTo(BattleRules.ThornCharm));
+                Assert.That(view.SafeRoot.Find("Boundary").GetComponent<Text>().text,Does.Contain("階の最初"));
+                Assert.That(File.ReadAllText(Directory.GetFiles(folder,"battle.json.rejected.*").Single()),Is.EqualTo(incompatible));
+                Assert.That(store.Read(out var recovered),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                Assert.That(recovered.EntryHealth,Is.EqualTo(initial));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RestoredDefeatRetriesFloorWithItsOriginalHealthAndRelic()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

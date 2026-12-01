@@ -153,9 +153,9 @@ namespace RogueTactics.Presentation
             catch(DirectoryNotFoundException) { return BattleCheckpointReadStatus.Missing; }
             catch(Exception error) when(IsFileAccessError(error)) { return BattleCheckpointReadStatus.Unavailable; }
 
+            var record=new SavedBattle();
             try
             {
-                var record=new SavedBattle();
                 JsonUtility.FromJsonOverwrite(json,record);
                 if(record.format!=FormatVersion || (record.rules!=FixedBattleRules && record.rules!=CarriedHealthRules) || record.room<0
                     || !IsSavedPolicy(record.policy,record.floor) || record.inputs==null || record.inputs.Length>1)
@@ -171,8 +171,24 @@ namespace RogueTactics.Presentation
             }
             catch(ArgumentException)
             {
-                return RejectCurrent();
+                var status=RejectCurrent();
+                if(status==BattleCheckpointReadStatus.Rejected)checkpoint=RecoveryFrom(record);
+                return status;
             }
+        }
+
+        private static BattleCheckpoint RecoveryFrom(SavedBattle record)
+        {
+            if(record.format!=FormatVersion || record.floor<2 || record.floor>5 ||
+                record.floorStart==null || record.floorStart.Length==0)return null;
+            try
+            {
+                var health=DecodeHealth(record.floorStart);
+                var relic=BattleCheckpoint.RelicsBeforeFloor(record.floor,record.relic??"");
+                return new BattleCheckpoint(0,Preference.ProtectAnchor,0,"",null,entryHealth:health,
+                    floorNumber:record.floor,started:false,relic:relic,floorStartHealth:health);
+            }
+            catch(ArgumentException) { return null; }
         }
 
         internal BattleCheckpointReadStatus RejectCurrent()

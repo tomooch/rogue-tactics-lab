@@ -12,6 +12,7 @@ namespace RogueTactics.Presentation
         private BattleCheckpointStore.HistoryEntry[] journalEntries;
         private const int HistoryPageSize=10;
         private int historyPage;
+        private bool recoveredFloorSave;
         private RectTransform terminalTransportReserve;
         private Text terminalTransportResult;
         private bool AutonomousProduct=>HqWorld && ExplorationEnabled && !DeveloperMode;
@@ -187,7 +188,7 @@ namespace RogueTactics.Presentation
             if(!RecordMemoVisible)Prediction.gameObject.SetActive(false);
             if(!Session.Started)
             {
-                SafeRoot.Find("Boundary").GetComponent<Text>().text=previousRoomSummary ?? (Session.FloorNumber==2 && Session.EncounterIndex==0?
+                SafeRoot.Find("Boundary").GetComponent<Text>().text=recoveredFloorSave?"再開できず、階の最初に戻りました":previousRoomSummary ?? (Session.FloorNumber==2 && Session.EncounterIndex==0?
                     "モモが新しい戦い方を覚えた":"仲間は自動で戦う・方針はモモから");
                 PositionReferenceAction("Start",12,0,SafeRoot.rect.width-24,"仲間に任せて戦う");
                 CenterPrimaryAction("Start");

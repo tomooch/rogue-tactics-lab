@@ -420,7 +420,7 @@ namespace RogueTactics.Presentation
                 catch(Exception error) when(error is ArgumentException || error is InvalidOperationException)
                 {
                     restored=null;
-                    battleStore.RejectCurrent();
+                    status=battleStore.RejectCurrent();
                 }
 
                 if(restored!=null)
@@ -441,6 +441,26 @@ namespace RogueTactics.Presentation
                     return;
                 }
             }
+            if(status==BattleCheckpointReadStatus.Rejected && checkpoint?.FloorStartHealth!=null &&
+                checkpoint.FloorNumber>1 && ExplorationEnabled && Session.EncounterCount>1)
+            {
+                try
+                {
+                    var next=new MobileG1Session(checkpoint.FloorNumber,checkpoint.EntryRelic);
+                    next.LoadEncounter(0,checkpoint.FloorStartHealth);
+                    Session=next;
+                    SwitchFloor();
+                    ResetProjection();
+                    floorMini.Configure(floorMap,displayedKnown,KnownMapActors());
+                    SetComparisonCamera(CameraPitch);
+                    recoveredFloorSave=true;
+                    Refresh();
+                    SaveSettledBattle();
+                    return;
+                }
+                catch(ArgumentException) { }
+            }
+
             SafeRoot.Find("Boundary").GetComponent<Text>().text="保存を読み込めませんでした";
         }
 
@@ -532,7 +552,7 @@ namespace RogueTactics.Presentation
             ClearAllFallen();SyncEnemyVisuals();if(clearEffects && vfx!=null)vfx.Clear();hitStop=0;actingId="";ClearRelation();frameIntervals.Clear();LastFrameReport=null;displayed.Clear();captions.Clear();dead.Clear();hp.Clear();positions.Clear();terminalSeen=false;shownStep=0;shownActor="";reaction="";foreach(var u in Session.Replay.State.Units){hp[u.Id]=u.Hp;positions[u.Id]=Shown(u.Position);}crisisActive=false;orderedActor="";orderedTarget="";instructionReceiptText="";interruptRequested=false;requestedInstructionAlly="";if(instructionOverlay!=null)instructionOverlay.gameObject.SetActive(false);
             ClearShownGuard();floating.text="";foreach(var b in badges.Values)b.alpha=1;
         }
-        private void StartBattle() {if(Session.Started || Busy || enteringEncounter)return;policyEditing=false;Prediction.DeactivateInputField();SetComparisonCamera(CameraPitch);Session.Start(Prediction.text);SaveSettledBattle();Auto=!DeveloperMode;Next();}
+        private void StartBattle() {if(Session.Started || Busy || enteringEncounter)return;recoveredFloorSave=false;policyEditing=false;Prediction.DeactivateInputField();SetComparisonCamera(CameraPitch);Session.Start(Prediction.text);SaveSettledBattle();Auto=!DeveloperMode;Next();}
         private void Next() {if(Busy || !Session.Started || Session.Replay.State.Outcome!=Outcome.Active)return;StartCoroutine(ResolveAndDisplay());}
         private void ToggleAuto()
         { if(IsExploring){ToggleFloorPause();return;}if(!Session.Started || terminalSeen)return;Auto=!Auto;Paused=!Auto;Refresh();if(Auto && !Busy)Next(); }
