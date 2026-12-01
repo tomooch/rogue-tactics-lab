@@ -189,7 +189,8 @@ namespace RogueTactics.Presentation
             ResizeButton("Compare",12,193,w-24);ResizeButton("Close",18,modalH-58,w-56);ResizeButton("Details",w-68,6,56);
             buttons["Close"].GetComponent<RectTransform>().anchoredPosition=new Vector2(18,-(modalH-58));
             LayoutProductHud(w,h,fieldH);
-            FieldCamera.aspect=Field.rect.width/Field.rect.height;if(HqWorld)FieldCamera.orthographicSize=(GauntletRules?18.75f:HqFieldWidth)/2/FieldCamera.aspect;if(skyBackdrop!=null)skyBackdrop.localScale=new Vector3(FieldCamera.orthographicSize*2*FieldCamera.aspect,FieldCamera.orthographicSize*2,1);
+            FieldCamera.aspect=Field.rect.width/Field.rect.height;
+            if(HqWorld)SetCameraWidth(currentCameraWidth>0?currentCameraWidth:CameraWidthForView());
             if(hp.Count>0)Refresh();
         }
         public void SetTestSafeArea(Rect area,int width,int height) {testViewport=true;ApplySafeArea(area,width,height);}
@@ -554,6 +555,7 @@ namespace RogueTactics.Presentation
 
         private void ProjectEncounter(bool clearEffects)
         {
+            lastCameraActor=-1;
             ShowDanger(Array.Empty<GridPosition>());
             retreatRequested=false;
             if(clearEffects)sfx?.StopBattle();
@@ -567,7 +569,21 @@ namespace RogueTactics.Presentation
         { if(IsExploring){ToggleFloorPause();return;}if(!Session.Started || terminalSeen)return;Auto=!Auto;Paused=!Auto;Refresh();if(Auto && !Busy)Next(); }
         private IEnumerator ResolveAndDisplay()
         {
-            Busy=true;var result=Session.Advance();executingPlan=result.Plan;Refresh();
+            Busy=true;
+            if(AutonomousProduct && Session.Replay.Preview() is Plan next && ReframeBeforeAction(next.Actor))
+            {
+                executingPlan=next;
+                Refresh();
+                yield return MoveBattleCamera(ActiveCameraWidth,LivingBattleCameraCenter(),.5f);
+                if(interruptRequested)
+                {
+                    Busy=false;
+                    OpenInstruction();
+                    Refresh();
+                    yield break;
+                }
+            }
+            var result=Session.Advance();executingPlan=result.Plan;Refresh();
             foreach(var e in result.Events)
             {
                 yield return PresentEvent(e);
@@ -580,7 +596,12 @@ namespace RogueTactics.Presentation
             Busy=false;
             if(retreatRequested)CommitRetreat();
             Refresh();SaveSettledBattle();
-            if(Session.Replay.State.Outcome!=Outcome.Active){Auto=false;RecordFinishedBattle();FinishFrameReport();Debug.Log("MOBILE_G1_RESULT "+Session.Preference+" "+Session.Replay.Hash());}
+            if(Session.Replay.State.Outcome!=Outcome.Active)
+            {
+                Auto=false;RecordFinishedBattle();FinishFrameReport();Debug.Log("MOBILE_G1_RESULT "+Session.Preference+" "+Session.Replay.Hash());
+                if(AutonomousProduct && Session.Replay.State.Outcome==Outcome.Victory)
+                    yield return MoveBattleCamera(PreparedCameraWidth,BattleCenter(),1.2f);
+            }
             else if(interruptRequested)OpenInstruction();
             else if(Auto)Next();
         }

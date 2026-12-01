@@ -103,13 +103,14 @@ namespace RogueTactics.Presentation
         {
             enteringEncounter=true;
             var from=pawns.ToDictionary(p=>p.Key,p=>p.Value.position);var cameraFrom=FieldCamera.transform.position;
+            var widthFrom=currentCameraWidth;
             var recovered=UseVictoryRecovery?(traveller.VictoryRestApplied?traveller.Health:
                 PartyRecovery.AfterVictory(Session.Replay.State,25)):null;
             traveller.Cancel();traveller=null;IsExploring=false;TravelSelection=null;selectedFloorMarker.gameObject.SetActive(false);
             if(floorSpring!=null)floorSpring.gameObject.SetActive(false);
             battleOrigin=GauntletRooms.Origin(floorMap,index);
             Session.LoadEncounter(index,recovered);Auto=false;Paused=false;policyEditing=false;Prediction.text="";ResetProjection();
-            SetComparisonCamera(CameraPitch);var cameraTo=FieldCamera.transform.position;
+            SetComparisonCamera(CameraPitch);var cameraTo=FieldCamera.transform.position;var widthTo=currentCameraWidth;
             // Allies walk into the room's formation; guardians rise where Core placed them.
             visualTweenActive=true;
             foreach(var u in Session.Replay.State.Units)pawns[u.Id].gameObject.SetActive(true);
@@ -121,10 +122,12 @@ namespace RogueTactics.Presentation
                     var to=World(positions[u.Id]);
                     pawns[u.Id].position=u.Enemy?to+Vector3.down*(1-k)*1.2f:Vector3.Lerp(from[u.Id],to,k);
                 }
-                FieldCamera.transform.position=Vector3.Lerp(cameraFrom,cameraTo,k);
+                FieldCamera.transform.position=ReducedMotion?cameraTo:Vector3.Lerp(cameraFrom,cameraTo,k);
+                SetCameraWidth(ReducedMotion?widthTo:Mathf.Lerp(widthFrom,widthTo,1-(1-t)*(1-t)));
+                RefreshActors();
                 yield return null;
             }
-            visualTweenActive=false;FieldCamera.transform.position=cameraTo;enteringEncounter=false;Refresh();
+            visualTweenActive=false;FieldCamera.transform.position=cameraTo;SetCameraWidth(widthTo);enteringEncounter=false;Refresh();
             if(Session.FloorNumber>1)SaveSettledBattle();
         }
         private bool interruptRequested;

@@ -113,6 +113,11 @@ namespace RogueTactics.Presentation
             traveller=entered;
             // Projection follows the Core party while the battle replay keeps its final snapshot.
             IsExploring=true;Auto=false;Paused=false;modalObject.SetActive(false);ClearRelation();
+            if(AutonomousProduct)
+            {
+                cameraTransition++;
+                SetCameraWidth(ExplorationCameraWidth);
+            }
             var entryCenter=PartyCenter();
             cameraFromParty=FieldCamera.transform.position-entryCenter;
             travelMessage=Session.FloorNumber<5 && NextEncounter==Session.EncounterCount && UseVictoryRecovery

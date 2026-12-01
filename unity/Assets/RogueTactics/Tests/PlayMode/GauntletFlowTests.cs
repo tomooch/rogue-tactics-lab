@@ -97,6 +97,12 @@ namespace RogueTactics.Tests
             var deadline=Time.realtimeSinceStartup+120;
             while(Time.realtimeSinceStartup<deadline && (view.Busy || view.Session.Replay.State.Outcome==Outcome.Active) && !(stopAtCrisis && view.CrisisPaused))yield return null;
         }
+        private static IEnumerator WaitForFirstAction(MobileG1View view)
+        {
+            var deadline=Time.realtimeSinceStartup+5;
+            while(view.Session.Replay.State.Step==0 && Time.realtimeSinceStartup<deadline)yield return null;
+            Assert.That(view.Session.Replay.State.Step,Is.EqualTo(1));
+        }
         private static IEnumerator Encounter(MobileG1View view,int index,Preference start)
         {
             var room=view.Exploration.Map.Rooms[GauntletRooms.Room[index]];
@@ -250,7 +256,7 @@ namespace RogueTactics.Tests
             Press(view,"RetryEncounter");yield return null;yield return null;
             Assert.That(view.Session.Preference,Is.EqualTo(Preference.DirectAttack));
             Assert.That(view.Button("DirectCardC").gameObject.activeSelf,Is.False,"Preparation keeps original card behavior");
-            Press(view,"Start");yield return null;yield return null;Press(view,"DirectCardC");
+            Press(view,"Start");yield return WaitForFirstAction(view);Press(view,"DirectCardC");
             var deadline=Time.realtimeSinceStartup+15;
             while(!view.InstructionOpen && Time.realtimeSinceStartup<deadline)yield return null;
             Assert.That(view.InstructionOpen,Is.True);yield return null;yield return null;
@@ -287,6 +293,70 @@ namespace RogueTactics.Tests
             view.SetTestSafeArea(new Rect(0,34,390,763),390,844);
             yield return null;yield return null;
             opened(view);
+        }
+
+        [UnityTest]
+        public IEnumerator BattleCameraSettlesBeforeCoreAndReleasesForExploration()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            float Width()=>2*view.FieldCamera.orthographicSize*view.FieldCamera.aspect;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(Path.Combine(folder,"settings.json"),"{\"format\":1,\"battleSpeed\":2,\"reduceMotion\":1}");
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Assert.That(Width(),Is.EqualTo(15).Within(.001f));
+                Press(view,"Policy");
+                yield return null;
+                Press(view,"Attack");
+                Press(view,"ClosePolicy");
+                yield return null;
+                Press(view,"Start");
+                Assert.That(view.Session.Replay.State.Step,Is.Zero);
+                Assert.That(store.Read(out var preparing),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                Assert.That(preparing.Steps,Is.Zero);
+                yield return null;
+                Press(view,"Play");
+                var pausedWidth=Width();
+                yield return new WaitForSecondsRealtime(.12f);
+                Assert.That(Width(),Is.EqualTo(pausedWidth).Within(.001f));
+                Assert.That(view.DisplayedEvents,Is.Empty);
+                Press(view,"Play");
+                yield return WaitForFirstAction(view);
+                Assert.That(Width(),Is.EqualTo(13.5f).Within(.001f));
+                var followedRound=false;
+                var deadline=Time.realtimeSinceStartup+60;
+                while(view.Session.Replay.State.Outcome==Outcome.Active && Time.realtimeSinceStartup<deadline)
+                {
+                    var position=view.FieldCamera.transform.position;
+                    var step=view.Session.Replay.State.Step;
+                    yield return null;
+                    if((view.FieldCamera.transform.position-position).sqrMagnitude<.000001f)continue;
+                    followedRound=true;
+                    Assert.That(view.Session.Replay.State.Step,Is.EqualTo(step),"Camera follow finishes before the next Core action");
+                }
+                Assert.That(followedRound,Is.True,"The selected policy moves the living bounds before a later round");
+                yield return WaitBattle(view,false);
+                Assert.That(view.Session.Replay.Hash(),Is.EqualTo("85770bb4c9e2c4cd5247a515e15bbdb3995dd6d20d4f44917fae832c109c9c2e"));
+                deadline=Time.realtimeSinceStartup+5;
+                while(Width()<14.999f && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(Width(),Is.EqualTo(15).Within(.001f));
+                Press(view,"Explore");
+                deadline=Time.realtimeSinceStartup+5;
+                while(!view.IsExploring && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(view.IsExploring,Is.True);
+                Assert.That(Width(),Is.EqualTo(18.75f).Within(.001f));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
         }
 
         [UnityTest]
@@ -339,6 +409,8 @@ namespace RogueTactics.Tests
                 vfx.Clear();
                 Assert.That(Time.timeScale,Is.EqualTo(timeScale));
                 Press(view,"Start");yield return null;
+                Assert.That(2*view.FieldCamera.orthographicSize*view.FieldCamera.aspect,
+                    Is.EqualTo(13.5f).Within(.001f),"Reduced motion takes the final camera frame immediately");
                 Press(view,"Play");
                 Assert.That(view.Paused,Is.True);
                 var pausedState=view.Session.Replay.State.Serialize();
@@ -692,7 +764,7 @@ namespace RogueTactics.Tests
                 Assert.That(Object.FindFirstObjectByType<RogueTactics.Presentation.Gfx.HqFloorLook>().Floor,Is.EqualTo(2));
                 Press(view,"Start");
                 Assert.That(view.Session.Started,Is.True);
-                Assert.That(view.Session.Replay.State.Step,Is.EqualTo(1));
+                yield return WaitForFirstAction(view);
                 Assert.That(view.Session.Replay.State.Find("Y").Kind,Is.EqualTo(EnemyKind.Bloom));
                 Assert.That(store.Read(out var started),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
                 Assert.That(started.Started,Is.True);
@@ -944,7 +1016,7 @@ namespace RogueTactics.Tests
                 Press(view,"Close");
                 yield return null;
                 Press(view,"Start");
-                Assert.That(view.Session.Replay.State.Step,Is.EqualTo(1));
+                yield return WaitForFirstAction(view);
             }
             finally
             {
@@ -1138,7 +1210,7 @@ namespace RogueTactics.Tests
                     Assert.That(view.Field.Find("HP "+id+"/HP bar").gameObject.activeInHierarchy,Is.True);
                 }
                 Press(view,"Start");
-                Assert.That(view.Session.Replay.State.Step,Is.EqualTo(1));
+                yield return WaitForFirstAction(view);
             }
             finally
             {
@@ -1490,10 +1562,10 @@ namespace RogueTactics.Tests
             var view=Object.FindFirstObjectByType<MobileG1View>();
             var target=new RenderTexture(390,844,24);Camera.main.targetTexture=target;view.SetTestSafeArea(new Rect(0,34,390,763),390,844);
             Press(view,"Start");
+            yield return WaitForFirstAction(view);
             var actionCaption=view.SafeRoot.GetComponentsInChildren<Text>(true).First(t=>t.name=="Events");
             Assert.That(actionCaption.text,Does.Contain("モモ"));
             Assert.That(actionCaption.text,Does.Contain("守護"));
-            Assert.That(view.Session.Replay.State.Step,Is.EqualTo(1));
             yield return Capture("gauntlet-current-action");
             yield return WaitBattle(view,false);
             Assert.That(view.CrisisPaused,Is.False,"Encounter 1 keeps the frozen G1 flow");
