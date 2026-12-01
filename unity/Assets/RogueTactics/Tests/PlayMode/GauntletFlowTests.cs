@@ -74,10 +74,11 @@ namespace RogueTactics.Tests
                 if(mapRect.Overlaps(body))Assert.That(view.KnownMapAlpha,Is.LessThanOrEqualTo(.35f),"Known map hides "+renderer.transform.parent.name+" at "+when);
             }
         }
-        private static IEnumerator WalkTo(MobileG1View view,GridPosition destination)
+        private static IEnumerator WalkTo(MobileG1View view,GridPosition destination,System.Func<bool> arrived=null)
         {
+            arrived??=()=>view.Exploration.Party.Values.Contains(destination);
             var attempts=0;
-            while(!view.Exploration.Party.Values.Contains(destination) && attempts++<60)
+            while(!arrived() && attempts++<60)
             {
                 var floor=view.Exploration;var paths=floor.Party.Values.Select(p=>floor.Map.Path(p,destination)).Where(p=>p.Count>0).OrderBy(p=>p.Count).ToArray();
                 Assert.That(paths,Is.Not.Empty);var occupied=floor.Party.Values.ToArray();var known=new HashSet<GridPosition>(floor.KnownCells);
@@ -89,7 +90,7 @@ namespace RogueTactics.Tests
                 while(view.TravelAnimating && Time.realtimeSinceStartup<deadline)yield return null;
                 Assert.That(view.TravelAnimating,Is.False);yield return null;
             }
-            Assert.That(view.Exploration.Party.Values.Contains(destination),Is.True,"Party reaches room through the visible field");
+            Assert.That(arrived(),Is.True,"Party reaches its goal through the visible field");
         }
         private static IEnumerator WaitBattle(MobileG1View view,bool stopAtCrisis)
         {
@@ -1308,6 +1309,110 @@ namespace RogueTactics.Tests
             {
                 if(Camera.main!=null)Camera.main.targetTexture=null;
                 Object.Destroy(target);
+            }
+        }
+
+        [UnityTest,Timeout(1500000)]
+        public IEnumerator FiveFloorExpeditionThroughDisplayedControls()
+        {
+            if(System.Environment.GetEnvironmentVariable("RT_VERIFY_EXPEDITION")!="1")
+                Assert.Ignore("Owner-local full expedition. Set RT_VERIFY_EXPEDITION=1 for the integration route.");
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var policies=new[]{"Protect","Attack","Protect", "Protect","Protect","Protect", "Protect","Attack","Attack",
+                "Protect","Attack","Protect", "Protect","Attack","Attack"};
+            var rewards=new[]{BattleRules.ThornCharm,BattleRules.PetalCrest,BattleRules.DawnDew};
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                File.WriteAllText(Path.Combine(folder,"settings.json"),"{\"format\":1,\"battleSpeed\":2,\"soundEffectLevel\":1,\"ambientSoundLevel\":1}");
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                for(var floor=1;floor<=5;floor++)
+                {
+                    if(floor==4)
+                    {
+                        yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                        Assert.That(view.Session.Relic,Is.EqualTo(string.Join(",",rewards.Take(2))));
+                    }
+                    Assert.That(view.Session.FloorNumber,Is.EqualTo(floor));
+                    for(var encounter=0;encounter<3;encounter++)
+                    {
+                        if(encounter>0)
+                        {
+                            var room=view.Exploration.Map.Rooms[GauntletRooms.Room[encounter]];
+                            yield return WalkTo(view,room.Center,()=>view.ChallengeAvailable);
+                            yield return null;
+                            Press(view,"Challenge");
+                            var entered=Time.realtimeSinceStartup+12;
+                            while((view.IsExploring || view.Busy || !view.Button("Start").interactable) && Time.realtimeSinceStartup<entered)yield return null;
+                        }
+                        Assert.That(view.Session.EncounterIndex,Is.EqualTo(encounter));
+                        Assert.That(view.Session.Started,Is.False);
+                        yield return null;
+                        Press(view,"Policy");yield return null;
+                        Press(view,policies[(floor-1)*3+encounter]);
+                        Press(view,"ClosePolicy");yield return null;
+                        Press(view,"Start");
+                        if(floor==5 && encounter==2)
+                        {
+                            var warning=Time.realtimeSinceStartup+45;
+                            while((view.Auto || view.Busy) && Time.realtimeSinceStartup<warning)yield return null;
+                            Assert.That(view.Paused,Is.True);
+                            Assert.That(view.DisplayedEvents.Count(e=>e.Kind==EventKind.Telegraph),Is.EqualTo(1));
+                            Press(view,"Play");
+                            warning=Time.realtimeSinceStartup+60;
+                            while(view.DisplayedEvents.Count(e=>e.Kind==EventKind.Telegraph)<2 && Time.realtimeSinceStartup<warning)yield return null;
+                            Assert.That(view.DisplayedEvents.Count(e=>e.Kind==EventKind.Telegraph),Is.EqualTo(2));
+                            yield return null;yield return null;
+                            Press(view,"Retreat");
+                        }
+                        yield return WaitBattle(view,false);
+                        Assert.That(view.Busy,Is.False);
+                        Assert.That(view.Session.Replay.State.Outcome,Is.EqualTo(Outcome.Victory),$"Floor {floor}, battle {encounter+1}");
+                        Debug.Log($"EXPEDITION_UI_FLOOR {floor} BATTLE {encounter+1} {view.Session.Replay.Hash()}");
+                        yield return null;
+                        if(floor==5 && encounter==2)break;
+                        Press(view,"Explore");
+                        var exploring=Time.realtimeSinceStartup+15;
+                        while(!view.IsExploring && Time.realtimeSinceStartup<exploring)yield return null;
+                        Assert.That(view.IsExploring,Is.True);
+                        if(encounter==1)
+                        {
+                            yield return WalkTo(view,view.Exploration.Map.Spring,()=>view.Exploration.SpringUsed);
+                            Assert.That(view.Exploration.SpringUsed,Is.True);
+                        }
+                    }
+                    if(floor==5)break;
+                    if(floor>=2)
+                    {
+                        Assert.That(view.RewardPending,Is.True);
+                        yield return null;
+                        Press(view,floor==2?"Relic1":"Relic0");
+                        Press(view,"KeepRelic");
+                        var reward=Time.realtimeSinceStartup+12;
+                        while(view.Busy && Time.realtimeSinceStartup<reward)yield return null;
+                        Assert.That(view.Session.Relic,Is.EqualTo(string.Join(",",rewards.Take(floor-1))));
+                    }
+                    yield return WalkTo(view,view.Exploration.Map.Stairs,()=>view.DescentAvailable);
+                    Press(view,"Descend");
+                    var descent=Time.realtimeSinceStartup+15;
+                    while((view.Busy || view.Session.FloorNumber==floor) && Time.realtimeSinceStartup<descent)yield return null;
+                    Assert.That(view.Session.FloorNumber,Is.EqualTo(floor+1));
+                    Assert.That(store.Read(out var saved),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                    Assert.That(saved.FloorNumber,Is.EqualTo(floor+1));
+                }
+                Assert.That(view.Button("NewExpedition").gameObject.activeInHierarchy,Is.True);
+                Assert.That(view.Session.Replay.State.Units.Count(unit=>!unit.Enemy && unit.Alive),Is.EqualTo(3));
+                Assert.That(view.Session.Replay.CorrectionsLeft,Is.Zero);
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
             }
         }
 
