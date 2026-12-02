@@ -1102,6 +1102,54 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator JournalRecoversFinishedAttemptAfterMovingOn()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var history=Path.Combine(folder,"records.json");
+            var source=new MobileG1Session(5);
+            source.LoadEncounter(2);
+            source.Select(Preference.DirectAttack);
+            source.Start("最後の戦いの予想");
+            while(source.Replay.State.Outcome==Outcome.Active)source.Advance();
+            Assert.That(source.Replay.State.Outcome,Is.EqualTo(Outcome.Victory));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                Directory.CreateDirectory(history);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Press(view,"NewExpedition");
+                Assert.That(view.Session.Started,Is.False);
+                Directory.Delete(history);
+                const string oldRecord="{\"format\":1,\"items\":[{\"rules\":3,\"floor\":1,\"room\":\"G0\",\"policy\":0,\"outcome\":\"Victory\",\"note\":\"以前の遠征\"}]}";
+                File.WriteAllText(history,oldRecord);
+                Press(view,"Details");
+                yield return null;
+                var journal=view.SafeRoot.GetComponentsInChildren<Text>()
+                    .Single(label=>label.text.Contains("戦闘履歴（新しい順）")).text;
+                Assert.That(journal,Does.Contain("最後の戦いの予想"));
+                Assert.That(journal,Does.Contain("以前の遠征"));
+                Assert.That(journal.IndexOf("最後の戦いの予想",System.StringComparison.Ordinal),
+                    Is.LessThan(journal.IndexOf("以前の遠征",System.StringComparison.Ordinal)));
+                Assert.That(journal,Does.Not.Contain("保存できませんでした"));
+                Press(view,"Close");
+                yield return null;
+                Press(view,"Details");
+                var persisted=File.ReadAllText(history);
+                Assert.That(persisted.Split(new[]{source.Replay.Hash()},System.StringSplitOptions.None).Length,Is.EqualTo(2));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HistoryUsesTheLatestMatchingRoomAndPagesTheRecord()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

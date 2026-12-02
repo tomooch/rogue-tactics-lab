@@ -123,7 +123,27 @@ namespace RogueTactics.Presentation
             public HistoryEntry[] items;
         }
 
+        private readonly List<HistoryEntry> pendingHistory=new List<HistoryEntry>();
+        internal bool HasUnsavedHistory=>pendingHistory.Count>0;
+
         internal bool TryReadHistory(out HistoryEntry[] entries)
+        {
+            if(!TryReadStoredHistory(out entries))return false;
+            if(!HasUnsavedHistory)return true;
+            var storedAttempts=new HashSet<string>(entries.Select(entry=>entry.attempt));
+            var additions=pendingHistory.Where(entry=>!storedAttempts.Contains(entry.attempt)).ToArray();
+            if(additions.Length>0)
+            {
+                var merged=additions.Concat(entries).Take(HistoryLimit).ToArray();
+                if(!TryWriteJson(HistoryPath,JsonUtility.ToJson(new SavedHistory {format=1,items=merged})))
+                    return true; // The existing journal is readable even while new results cannot be saved.
+                entries=merged;
+            }
+            pendingHistory.Clear();
+            return true;
+        }
+
+        private bool TryReadStoredHistory(out HistoryEntry[] entries)
         {
             entries=Array.Empty<HistoryEntry>();
             try
@@ -150,11 +170,15 @@ namespace RogueTactics.Presentation
             return board.Select(row=>new string(row)).ToArray();
         }
 
-        internal bool TryRecord(MobileG1Session session)
+        internal void Record(MobileG1Session session)
         {
             var replay=session.Replay;
-            if(replay.State.Outcome==Outcome.Active || !TryReadHistory(out var previous))return false;
-            if(session.AttemptId=="" || previous.Any(entry=>entry.attempt==session.AttemptId))return true;
+            if(replay.State.Outcome==Outcome.Active || session.AttemptId=="")return;
+            if(pendingHistory.Any(entry=>entry.attempt==session.AttemptId))
+            {
+                TryReadHistory(out _);
+                return;
+            }
             var trial=new MobileTrial(replay,session.Prediction);
             var entry=new HistoryEntry
             {
@@ -164,8 +188,9 @@ namespace RogueTactics.Presentation
                 note=trial.Prediction,outcome=trial.Outcome.ToString(),survivors=trial.Alive,
                 hp=trial.Hp,steps=trial.Actions,hash=trial.Hash,board=CaptureRoomBoard(session.EntryState)
             };
-            return TryWriteJson(HistoryPath,JsonUtility.ToJson(new SavedHistory
-            {format=1,items=new[]{entry}.Concat(previous.Take(HistoryLimit-1)).ToArray()}));
+            pendingHistory.Insert(0,entry);
+            if(pendingHistory.Count>HistoryLimit)pendingHistory.RemoveAt(HistoryLimit);
+            TryReadHistory(out _);
         }
 
         private static SavedHealth[] EncodeHealth(IReadOnlyDictionary<string,int> health)

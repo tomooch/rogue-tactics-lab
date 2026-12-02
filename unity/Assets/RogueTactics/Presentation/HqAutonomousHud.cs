@@ -227,10 +227,9 @@ namespace RogueTactics.Presentation
             }
             LayoutAutonomousJournal();RefreshEventShelf();
         }
-        private bool historyWriteFailed;
         private void RecordFinishedBattle()
         {
-            if(battleStore!=null)historyWriteFailed=!battleStore.TryRecord(Session);
+            battleStore?.Record(Session);
         }
 
         private void OpenSavedHistory()
@@ -265,7 +264,7 @@ namespace RogueTactics.Presentation
         {
             if(battleStore==null)return "";
             if(journalEntries==null)return "\n\n戦闘履歴を読み込めませんでした。";
-            var warning=historyWriteFailed?"\n\n直近の戦闘履歴を保存できませんでした。":"";
+            var warning=battleStore.HasUnsavedHistory?"\n\n直近の戦闘履歴を保存できませんでした。":"";
             if(journalEntries.Length==0)return warning;
             var page=HasHistoryPages?"  "+(historyPage+1)+" / "+((journalEntries.Length-1)/HistoryPageSize+1):"";
             return warning+"\n\n戦闘履歴（新しい順）"+page+"\n"+string.Join("\n\n",
