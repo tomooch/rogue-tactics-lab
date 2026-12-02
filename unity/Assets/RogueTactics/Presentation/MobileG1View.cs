@@ -390,7 +390,7 @@ namespace RogueTactics.Presentation
             var obj=GameObject.CreatePrimitive(kind);obj.name=name;obj.transform.position=p;obj.transform.localScale=scale;
             var m=new Material(StoneTemplate);m.color=color;materials.Add(m);obj.GetComponent<Renderer>().sharedMaterial=m;Destroy(obj.GetComponent<Collider>());return obj;
         }
-        public void Select(Preference p) {if(Session.Started || Busy || (p==Preference.Balanced && Session.FloorNumber==1))return;Session.Select(p);ResetProjection();if(!AutonomousProduct)Prediction.text="";Refresh();if(Session.HasReachedAnotherRoom)SaveSettledBattle();}
+        public void Select(Preference p) {if(Session.Started || Busy || (p==Preference.Balanced && Session.FloorNumber==1))return;Session.Select(p);ResetProjection();if(!AutonomousProduct)Prediction.text="";Refresh();SaveSettledBattle();}
         public void ResetBaseline()
         {
             if(Busy)return;
@@ -401,7 +401,7 @@ namespace RogueTactics.Presentation
 
         private void ResetBattleView()
         {
-            Session.Reset();ResetFloorExploration();policyEditing=false;Auto=false;Paused=false;
+            firstRoomDraftSaved=false;Session.Reset();ResetFloorExploration();policyEditing=false;Auto=false;Paused=false;
             Prediction.text="";ResetProjection();SetComparisonCamera(CameraPitch);
         }
         private void RestoreBattleOnStartup()
@@ -493,10 +493,15 @@ namespace RogueTactics.Presentation
             SafeRoot.Find("Boundary").GetComponent<Text>().text=checkpointWarning;
         }
 
+        private bool firstRoomDraftSaved;
         private void SaveSettledBattle()
         {
-            if(battleStore==null || expeditionAbandoned || (!Session.Started && !Session.HasReachedAnotherRoom) || Busy || visualTweenActive)return;
+            if(battleStore==null || expeditionAbandoned || Busy || visualTweenActive)return;
+            var firstRoomDraft=!Session.Started && !Session.HasReachedAnotherRoom;
+            if(firstRoomDraft && !firstRoomDraftSaved && Session.Preference==Preference.ProtectAnchor &&
+                string.IsNullOrEmpty(Prediction.text))return;
             var saved=battleStore.TryWrite(Session.CaptureBattle(IsExploring?traveller.Capture():null,Prediction.text));
+            if(saved)firstRoomDraftSaved=firstRoomDraft;
             SetCheckpointWarning(saved?null:"戦闘を保存できませんでした");
         }
 
@@ -525,6 +530,7 @@ namespace RogueTactics.Presentation
 
         private void ApplyRestoredBattle(BattleInput input,ResolvedStep directedResult)
         {
+            firstRoomDraftSaved=!Session.Started && !Session.HasReachedAnotherRoom;
             ResetProjection();
             Auto=false;
             terminalSeen=Session.Replay.State.Outcome!=Outcome.Active;

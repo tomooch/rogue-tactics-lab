@@ -589,8 +589,16 @@ namespace RogueTactics.Tests
                 var hits=new List<RaycastResult>();EventSystem.current.RaycastAll(pointer,hits);
                 Assert.That(hits,Is.Not.Empty);
                 Assert.That(hits[0].gameObject.GetComponentInParent<InputField>(),Is.EqualTo(view.Prediction));
+                view.SendMessage("OnApplicationPause",true);
+                Assert.That(store.Read(out _),Is.EqualTo(BattleCheckpointReadStatus.Missing));
                 const string prediction="守れば全員で帰れる";
                 view.Prediction.text=prediction;
+                view.Select(Preference.DirectAttack);
+                view.SendMessage("OnApplicationPause",true);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Assert.That(view.Session.Started,Is.False);
+                Assert.That(view.Session.Preference,Is.EqualTo(Preference.DirectAttack));
+                Assert.That(view.Prediction.text,Is.EqualTo(prediction));
                 Press(view,"Policy");yield return null;
                 Assert.That(view.Prediction.gameObject.activeInHierarchy,Is.False);
                 Press(view,"ClosePolicy");yield return null;
@@ -765,10 +773,19 @@ namespace RogueTactics.Tests
                 Assert.That(saved.Steps,Is.EqualTo(previousStep),"Interruption during animation keeps the last fully shown step");
 
                 while(source.Replay.State.Outcome==Outcome.Active)source.Advance();
-                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Press(view,"Play");
+                yield return WaitBattle(view,false);
+                yield return null; // The HUD presents the settled result in LateUpdate.
+                Assert.That(view.Session.Replay.Hash(),Is.EqualTo(source.Replay.Hash()));
+                var liveReceipt=view.SafeRoot.Find("Result banner/Result detail").GetComponent<Text>().text;
+                Assert.That(liveReceipt,Does.Contain("ガルへの指示"));
                 yield return ReopenSavedBattle(store,target,opened=>view=opened);
                 Assert.That(view.SafeRoot.Find("Result banner/Result detail").GetComponent<Text>().text,
-                    Does.Contain("ガルへの指示"));
+                    Is.EqualTo(liveReceipt));
+                var records=File.ReadAllText(Path.Combine(folder,"records.json"));
+                Assert.That(records,Does.Contain("復元する予想"));
+                Assert.That(records.Split(new[]{source.Replay.Hash()},System.StringSplitOptions.None).Length,Is.EqualTo(2));
                 Assert.That(view.Session.Replay.Hash(),Is.EqualTo(source.Replay.Hash()));
 
                 // Restore a finished battle into a different fresh view as though restarted.
