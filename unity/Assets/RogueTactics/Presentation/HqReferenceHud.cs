@@ -13,8 +13,6 @@ namespace RogueTactics.Presentation
         private FloorMapGraphic expandedKnownMap;
         private RectTransform referenceModalCurtain;
         private bool referenceSettingsOpen;
-        private static readonly Color[] CompanionColors={new Color(.32f,.66f,1),new Color(.43f,.80f,.48f),new Color(1,.77f,.32f),new Color(1,.46f,.63f)};
-        private static readonly string[] CoreRoles={"反撃","回復","連携","方針"};
 
         private HudPanelGraphic Frame(RectTransform root,Color fill,Color border,float radius=10)
         {
@@ -90,30 +88,30 @@ namespace RogueTactics.Presentation
             referenceFooter.anchorMin=referenceFooter.anchorMax=Vector2.zero;referenceFooter.pivot=Vector2.zero;referenceFooter.anchoredPosition=Vector2.zero;
             var gradient=referenceFooter.gameObject.AddComponent<HudGradientGraphic>();gradient.raycastTarget=false;
             referenceFooter.SetAsFirstSibling();
-            companionFrames=new HudPanelGraphic[CardOrder.Length];
-            for(var i=0;i<CardOrder.Length;i++)
+            companionFrames=new HudPanelGraphic[companionCards.Length];
+            for(var i=0;i<companionCards.Length;i++)
             {
-                var id=CardOrder[i];var r=cardValues[id].transform.parent.GetComponent<RectTransform>();
+                var look=companionCards[i];var id=look.Id;var r=cardValues[id].transform.parent.GetComponent<RectTransform>();
                 r.GetComponent<Image>().color=Color.clear;var outline=r.GetComponent<Outline>();outline.enabled=false;
-                companionFrames[i]=Frame(r,new Color(.035f,.065f,.12f,1),CompanionColors[i]);
-                companionFrames[i].TopFill=Color.Lerp(new Color(.035f,.065f,.12f,1),CompanionColors[i],.24f);
+                companionFrames[i]=Frame(r,new Color(.035f,.065f,.12f,1),look.FrameTint);
+                companionFrames[i].TopFill=Color.Lerp(new Color(.035f,.065f,.12f,1),look.FrameTint,.24f);
                 companionFrames[i].PortraitSurface=true;
                 var portrait=r.Find("Approved portrait").GetComponent<RawImage>();portrait.uvRect=new Rect(.15f,.50f,.70f,.37f);
                 var fade=Rect(r,"Portrait name fade",4,62,78,35).gameObject.AddComponent<HudPortraitFadeGraphic>();fade.raycastTarget=false;
                 r.Find("Name").SetAsLastSibling();
                 var role=Rect(r,"Core role",0,0,18,18);
-                Glyph(role,"Role symbol",i==0?HudSymbol.Counter:i==1?HudSymbol.Heal:i==2?HudSymbol.Swords:HudSymbol.Shield,0,0,18,CompanionColors[i],true);
+                Glyph(role,"Role symbol",look.RoleSymbol,0,0,18,look.FrameTint,true);
                 var nameShadow=r.Find("Name").gameObject.AddComponent<Shadow>();nameShadow.effectColor=new Color(.01f,.02f,.05f,.9f);nameShadow.effectDistance=new Vector2(1,-1);
-                Label(r,"Role meaning",CoreRoles[i],2,82,80,16,9,TextAnchor.MiddleCenter).color=Color.Lerp(CompanionColors[i],Color.white,.28f);
+                Label(r,"Role meaning",look.RoleLabel,2,82,80,16,9,TextAnchor.MiddleCenter).color=Color.Lerp(look.FrameTint,Color.white,.28f);
                 cardHealth[id].color=new Color(.34f,.94f,.49f);r.Find("Health track").GetComponent<Image>().color=new Color(.02f,.05f,.09f,.95f);
                 var gloss=Rect(cardHealth[id].transform,"Health gloss",0,0,1,1);gloss.anchorMin=new Vector2(0,.5f);gloss.anchorMax=Vector2.one;gloss.offsetMin=gloss.offsetMax=Vector2.zero;
                 var shine=gloss.gameObject.AddComponent<Image>();shine.color=new Color(1,1,1,.30f);shine.raycastTarget=false;
-                if(id=="B")
+                if(look==policyCompanion)
                 {
                     var policyRow=Rect(r,"Policy row",4,97,78,20);
                     buttons["Policy"].targetGraphic=Frame(policyRow,new Color(.16f,.075f,.13f,1),new Color(.62f,.30f,.43f),6);
                     policyRow.SetSiblingIndex(r.Find("Role meaning").GetSiblingIndex());
-                    Glyph(r,"Policy disclosure",HudSymbol.Chevron,68,99,12,CompanionColors[i]);
+                    Glyph(r,"Policy disclosure",HudSymbol.Chevron,68,99,12,look.FrameTint);
                 }
             }
             // Foot health: brighter fills with a top gloss, same geometry as before.
@@ -133,7 +131,7 @@ namespace RogueTactics.Presentation
             StyleReferenceButton("Protect",HudSymbol.Shield,new Color(.48f,.83f,1));StyleReferenceButton("Attack",HudSymbol.Swords,new Color(1,.60f,.48f));
             StyleReferenceButton("Balance",HudSymbol.Compare,Jade);
             MakeButton(controls,"PolicyShortcut","モモの方針",12,0,160,48,()=>{if(!Session.Started){policyEditing=true;SetComparisonCamera(CameraPitch);}},14);
-            StyleReferenceButton("PolicyShortcut",HudSymbol.Shield,CompanionColors[3]);
+            StyleReferenceButton("PolicyShortcut",policyCompanion.RoleSymbol,policyCompanion.FrameTint);
             policyBackdrop.color=Color.clear;Frame(setup,new Color(.035f,.07f,.12f,.98f),new Color(.76f,.68f,.58f),14);
             eventBackdrop.color=Color.clear;
             Frame(eventBackdrop.rectTransform,new Color(.035f,.085f,.13f,.86f),new Color(.43f,.60f,.72f,.6f),10);
@@ -168,10 +166,10 @@ namespace RogueTactics.Presentation
             SafeRoot.Find("Observed journey").GetComponent<RectTransform>().anchoredPosition=new Vector2(w-72,-70);
             referenceFooter.anchoredPosition=Vector2.zero;referenceFooter.sizeDelta=new Vector2(canvas.GetComponent<RectTransform>().rect.width,230);
             roster.anchoredPosition=new Vector2(9,-(h-192));roster.sizeDelta=new Vector2(w-18,124);
-            var width=(w-36)/CardOrder.Length;
-            for(var i=0;i<CardOrder.Length;i++)
+            var width=(w-36)/companionCards.Length;
+            for(var i=0;i<companionCards.Length;i++)
             {
-                var id=CardOrder[i];var r=cardValues[id].transform.parent.GetComponent<RectTransform>();r.anchoredPosition=new Vector2(i*(width+6),0);r.sizeDelta=new Vector2(width,124);
+                var id=companionCards[i].Id;var r=cardValues[id].transform.parent.GetComponent<RectTransform>();r.anchoredPosition=new Vector2(i*(width+6),0);r.sizeDelta=new Vector2(width,124);
                 var art=r.Find("Approved portrait").GetComponent<RectTransform>();art.anchoredPosition=new Vector2(5,-5);art.sizeDelta=new Vector2(width-10,60);
                 var role=r.Find("Core role").GetComponent<RectTransform>();role.anchoredPosition=new Vector2(width-28,-3);
                 var name=r.Find("Name").GetComponent<Text>();name.rectTransform.anchoredPosition=new Vector2(2,-65);name.rectTransform.sizeDelta=new Vector2(width-4,18);name.fontSize=12;
@@ -225,16 +223,16 @@ namespace RogueTactics.Presentation
         {
             var show=Session.Started && !Busy && !terminalSeen && !IsExploring;
             var intents=show?CurrentVisibleIntents():null;
-            for(var i=0;i<CardOrder.Length;i++)
+            foreach(var look in companionCards)
             {
-                var id=CardOrder[i];
+                var id=look.Id;
                 var plan=intents?.FirstOrDefault(candidate=>candidate.Actor==id);
                 var label=cardValues[id].transform.parent.Find("Role meaning").GetComponent<Text>();
                 label.resizeTextForBestFit=plan!=null;
                 label.resizeTextMinSize=9;
                 label.resizeTextMaxSize=11;
                 label.text=dead.Contains(id)?"戦闘不能":plan!=null?IntentReasonText(plan):
-                    id=="B"?PolicyLabels[Session.Preference].Action:CoreRoles[i];
+                    look==policyCompanion?PolicyLabels[Session.Preference].Action:look.RoleLabel;
             }
         }
 
@@ -248,14 +246,14 @@ namespace RogueTactics.Presentation
             LayoutReferenceHud(SafeRoot.rect.width,SafeRoot.rect.height);
             var w=SafeRoot.rect.width;
             if(policyEditing)setup.anchoredPosition=new Vector2(0,298);
-            for(var i=0;i<CardOrder.Length;i++)
+            for(var i=0;i<companionCards.Length;i++)
             {
-                var id=CardOrder[i];var unit=Session.Replay.State.Find(id);var r=cardValues[id].transform.parent;
-                r.Find("Name").GetComponent<Text>().text=HeroName(id);
-                cardHealth[id].rectTransform.sizeDelta=new Vector2(((w-36)/CardOrder.Length-14)*hp[id]/unit.MaxHp,5);
+                var look=companionCards[i];var id=look.Id;var unit=Session.Replay.State.Find(id);var r=cardValues[id].transform.parent;
+                r.Find("Name").GetComponent<Text>().text=look.Name;
+                cardHealth[id].rectTransform.sizeDelta=new Vector2(((w-36)/companionCards.Length-14)*hp[id]/unit.MaxHp,5);
                 r.Find("Approved portrait").GetComponent<RawImage>().color=dead.Contains(id)?new Color(.45f,.45f,.48f):Color.white;
-                companionFrames[i].Border=dead.Contains(id)?new Color(.32f,.36f,.42f):CompanionColors[i];companionFrames[i].SetVerticesDirty();
-                if(id=="B")
+                companionFrames[i].Border=dead.Contains(id)?new Color(.32f,.36f,.42f):look.FrameTint;companionFrames[i].SetVerticesDirty();
+                if(look==policyCompanion)
                 {
                     r.Find("Policy row").gameObject.SetActive(!Session.Started);
                     r.Find("Policy disclosure").gameObject.SetActive(!Session.Started);

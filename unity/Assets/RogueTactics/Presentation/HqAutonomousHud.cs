@@ -187,7 +187,8 @@ namespace RogueTactics.Presentation
             }
             if(!AutonomousProduct)return;
             buttons["PolicyShortcut"].gameObject.SetActive(false);
-            cardValues["B"].transform.parent.Find("Name").GetComponent<Text>().text=Session.Started?"モモ":"モモ・方針";
+            cardValues[policyCompanion.Id].transform.parent.Find("Name").GetComponent<Text>().text=
+                Session.Started?policyCompanion.Name:policyCompanion.Name+"・方針";
             buttons["Policy"].interactable=!Session.Started;
             if(!Session.Started)
             {
@@ -202,7 +203,7 @@ namespace RogueTactics.Presentation
                 buttons["Compare"].gameObject.SetActive(false);buttons["Reset"].gameObject.SetActive(false);
                 if(!IsExploring)
                 {
-                    var alive=CardOrder.Count(id=>!dead.Contains(id));
+                    var alive=companionCards.Count(look=>!dead.Contains(look.Id));
                     SafeRoot.Find("Boundary").GetComponent<Text>().text=ExpeditionSaveError?"保存を更新できません。もう一度試してください":(expeditionAbandoned?"遠征を終了しました":confirmAbandon?"現在の遠征を終了しますか？":ExpeditionCleared?"遠征踏破！":Session.Replay.State.Outcome==Outcome.Victory?"勝利":"戦闘終了")+"・"+alive+"人が生還";
                     eventCaption.gameObject.SetActive(false);eventBackdrop.gameObject.SetActive(false);
                     if(buttons.ContainsKey("Explore"))
@@ -281,7 +282,7 @@ namespace RogueTactics.Presentation
                 headline.text="戦いの記録";
                 modalText.text=string.Join("\n\n",Policies.Where(p=>Session.Trials.ContainsKey(p)).Select(p=>{
                     var t=Session.Trials[p];return "モモが"+PolicyLabels[p].Action+"\n"+
-                        (t.Outcome==Outcome.Victory?"勝利":"戦闘終了")+"・"+t.Alive+"人が生還\nHP "+t.Hp.Replace("A:","シロ:").Replace("B:","モモ:").Replace("C:","ガル:").Replace("D:","ミャル:")+
+                        (t.Outcome==Outcome.Victory?"勝利":"戦闘終了")+"・"+t.Alive+"人が生還\nHP "+NamedPartyHealth(t.Hp)+
                         (string.IsNullOrWhiteSpace(t.Prediction)?"":"\nメモ："+t.Prediction);
                 }));
             }

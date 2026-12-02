@@ -361,6 +361,7 @@ namespace RogueTactics.Core.G1
     public static class Rules
     {
         public const int ActionLimit = 120; // fixture stop condition only
+        public static Unit PolicyHolder(EncounterState state) => state.Find("B");
         public static int Distance(GridPosition a, GridPosition b) => Math.Abs(a.X-b.X) + Math.Abs(a.Y-b.Y);
         private static Unit Next(EncounterState s)
         {

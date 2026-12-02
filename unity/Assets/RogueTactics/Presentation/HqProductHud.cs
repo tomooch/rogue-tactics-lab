@@ -96,8 +96,7 @@ namespace RogueTactics.Presentation
                 {Preference.Balanced,("Balance","バランス","バランス","バランス","バランス","仲間の危険と敵の隙を見て動く","バランス")}
             };
         private static readonly Preference[] Policies=PolicyLabels.Keys.OrderBy(preference=>preference).ToArray();
-        private static readonly string[] CardOrder={"A","D","C","B"};
-        private static string LegacyHeroName(string id)=>id=="A"?"シロ":id=="D"?"ミャル":id=="C"?"ガル":id=="B"?"モモ":HqCreature.NameOf(id);
+        private static string LegacyHeroName(string id)=>CompanionOf(id)?.Name??HqCreature.NameOf(id);
         private SpiritKind SpiritOf(string id) => Session.Replay.State.Find(id)?.Kind switch
         {
             EnemyKind.Moss => SpiritKind.Moss,
@@ -128,16 +127,17 @@ namespace RogueTactics.Presentation
             // One tile per actor; the order shown is read from the current encounter's Core state on refresh.
             foreach(var id in Session.Replay.State.Initiative)BuildOrderTile(id);
             roster=Rect(SafeRoot,"Companion portraits",12,0,366,88);
-            foreach(var id in CardOrder)
+            foreach(var look in companionCards)
             {
-                var r=Rect(roster,"Companion "+id,0,0,86,88);var panel=r.gameObject.AddComponent<Image>();panel.color=new Color(.045f,.10f,.15f,.90f);panel.raycastTarget=id=="B";
+                var id=look.Id;var setsPolicy=look==policyCompanion;
+                var r=Rect(roster,"Companion "+id,0,0,86,88);var panel=r.gameObject.AddComponent<Image>();panel.color=new Color(.045f,.10f,.15f,.90f);panel.raycastTarget=setsPolicy;
                 var edge=r.gameObject.AddComponent<Outline>();edge.effectColor=new Color(.65f,.71f,.64f,.6f);edge.effectDistance=new Vector2(1,-1);
-                var portrait=Rect(r,"Approved portrait",7,4,68,47).gameObject.AddComponent<RawImage>();portrait.texture=CharacterArt[id[0]-'A'];portrait.uvRect=new Rect(.18f,.51f,.64f,.33f);portrait.raycastTarget=false;
-                Label(r,"Name",id=="B"?"モモ・方針変更":HeroName(id),3,54,80,17,11,TextAnchor.MiddleCenter);
+                var portrait=Rect(r,"Approved portrait",7,4,68,47).gameObject.AddComponent<RawImage>();portrait.texture=CharacterArt[look.ArtSlot];portrait.uvRect=new Rect(.18f,.51f,.64f,.33f);portrait.raycastTarget=false;
+                Label(r,"Name",setsPolicy?look.Name+"・方針変更":look.Name,3,54,80,17,11,TextAnchor.MiddleCenter);
                 cardValues[id]=Label(r,"Actual HP","",3,71,80,15,10,TextAnchor.MiddleCenter);
                 var track=Rect(r,"Health track",6,86,74,2).gameObject.AddComponent<Image>();track.color=new Color(.12f,.22f,.25f);track.raycastTarget=false;
                 var bar=Rect(r,"Actual health",6,86,74,2).gameObject.AddComponent<Image>();bar.color=Jade;bar.raycastTarget=false;cardHealth[id]=bar;
-                if(id=="B")
+                if(setsPolicy)
                 {
                     edge.effectColor=Gold;
                     var policy=r.gameObject.AddComponent<Button>();policy.targetGraphic=panel;buttons["Policy"]=policy;
@@ -181,8 +181,8 @@ namespace RogueTactics.Presentation
         private void LayoutProductHud(float w,float h,float fieldH)
         {
             roster.anchoredPosition=new Vector2(12,-(h-150));roster.sizeDelta=new Vector2(w-24,88);
-            for(var i=0;i<CardOrder.Length;i++)
-            {var r=cardValues[CardOrder[i]].transform.parent.GetComponent<RectTransform>();r.anchoredPosition=new Vector2(i*(w-20)/CardOrder.Length,0);r.sizeDelta=new Vector2((w-36)/CardOrder.Length,88);}
+            for(var i=0;i<companionCards.Length;i++)
+            {var r=cardValues[companionCards[i].Id].transform.parent.GetComponent<RectTransform>();r.anchoredPosition=new Vector2(i*(w-20)/companionCards.Length,0);r.sizeDelta=new Vector2((w-36)/companionCards.Length,88);}
             controls.anchoredPosition=new Vector2(0,-(h-54));
             SafeRoot.Find("Title").GetComponent<RectTransform>().sizeDelta=new Vector2(242,30);
             var boundary=SafeRoot.Find("Boundary").GetComponent<Text>();boundary.rectTransform.anchoredPosition=new Vector2(24,-44);boundary.rectTransform.sizeDelta=new Vector2(242,18);boundary.fontSize=11;
@@ -245,7 +245,8 @@ namespace RogueTactics.Presentation
         private Image BuildOrderTile(string id)
         {
             var r=Rect(orderStrip,"Order "+id,0,17,57,30);var frame=r.gameObject.AddComponent<Image>();frame.color=new Color(.06f,.14f,.19f,.9f);frame.raycastTarget=false;orderFrames[id]=frame;
-            if(id.Length==1 && id[0]>='A' && id[0]<='D'){var icon=Rect(r,"Actor portrait",0,0,24,28).gameObject.AddComponent<RawImage>();var art=CharacterArt[id[0]-'A'];icon.texture=art;var uvWidth=.5f*24/28*art.height/art.width;icon.uvRect=new Rect(.5f-uvWidth/2,.43f,uvWidth,.5f);icon.raycastTarget=false;}
+            var look=CompanionOf(id);
+            if(look!=null && Session.Replay.State.Find(id)?.Enemy==false){var icon=Rect(r,"Actor portrait",0,0,24,28).gameObject.AddComponent<RawImage>();var art=CharacterArt[look.ArtSlot];icon.texture=art;var uvWidth=.5f*24/28*art.height/art.width;icon.uvRect=new Rect(.5f-uvWidth/2,.43f,uvWidth,.5f);icon.raycastTarget=false;}
             Label(r,"Actor",HeroName(id),24,3,31,23,10,TextAnchor.MiddleCenter);
             if(referenceFooter!=null)
                 Frame(r,new Color(.05f,.10f,.16f,.95f),new Color(.40f,.50f,.60f),6);
@@ -300,9 +301,9 @@ namespace RogueTactics.Presentation
                 controls.anchoredPosition=new Vector2(0,-(60+Field.rect.height-4));roster.gameObject.SetActive(false);
             }
             if(!DeveloperMode)roster.gameObject.SetActive(true);
-            foreach(var id in CardOrder)
-            {var u=Session.Replay.State.Find(id);cardValues[id].text="HP "+hp[id]+" / "+u.MaxHp;cardHealth[id].rectTransform.sizeDelta=new Vector2(74f*hp[id]/u.MaxHp,2);}
-            cardValues["B"].transform.parent.Find("Name").GetComponent<Text>().text="モモ："+PolicyLabels[Session.Preference].Short;
+            foreach(var look in companionCards)
+            {var id=look.Id;var u=Session.Replay.State.Find(id);cardValues[id].text="HP "+hp[id]+" / "+u.MaxHp;cardHealth[id].rectTransform.sizeDelta=new Vector2(74f*hp[id]/u.MaxHp,2);}
+            cardValues[policyCompanion.Id].transform.parent.Find("Name").GetComponent<Text>().text=policyCompanion.Name+"："+PolicyLabels[Session.Preference].Short;
             orderStrip.gameObject.SetActive(active && !terminalSeen);
             var state=Session.Replay.State;
             var initiative=state.Initiative;

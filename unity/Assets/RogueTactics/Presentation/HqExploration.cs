@@ -122,7 +122,7 @@ namespace RogueTactics.Presentation
             }
             var entryCenter=PartyCenter();
             cameraFromParty=FieldCamera.transform.position-entryCenter;
-            travelMessage=Session.FloorNumber<5 && NextEncounter==Session.EncounterCount && UseVictoryRecovery
+            travelMessage=Session.EncounterCount>1 && Session.FloorNumber<5 && NextEncounter==Session.EncounterCount && UseVictoryRecovery
                 ?"通路の先に下り階段を探す":"見えている床・通路を選ぶ";
             // After a later encounter the party may stand at a board edge: frame them from the board's own offset.
             if(Session.EncounterIndex>0)cameraFromParty=FieldCamera.transform.position-World(Shown(new GridPosition(2,2)));
@@ -248,7 +248,7 @@ namespace RogueTactics.Presentation
             rewardAltar=null;selectedRelic=-1;resolvingReward=false;
         }
 
-        public bool DescentAvailable=>UseVictoryRecovery && IsExploring && !Busy && travelRoutine==null
+        public bool DescentAvailable=>Session.EncounterCount>1 && UseVictoryRecovery && IsExploring && !Busy && travelRoutine==null
             && !modalObject.activeSelf && Session.FloorNumber<5 && NextEncounter==Session.EncounterCount
             && !RewardPending
             && displayedKnown.Contains(floorMap.Stairs)
@@ -295,7 +295,7 @@ namespace RogueTactics.Presentation
             SaveSettledBattle();
         }
 
-        private bool CanRetryFloor=>!expeditionAbandoned && UseVictoryRecovery && Session.CanRetryFloor &&
+        private bool CanRetryFloor=>Session.EncounterCount>1 && !expeditionAbandoned && UseVictoryRecovery && Session.CanRetryFloor &&
             Session.Replay.State.Outcome==Outcome.Defeat;
 
         private void RetryFloor()
@@ -324,7 +324,7 @@ namespace RogueTactics.Presentation
             Session.Replay.State.Outcome==Outcome.Victory;
 
         private bool expeditionAbandoned,confirmAbandon;
-        private bool CanAbandonExpedition=>AutonomousProduct && terminalSeen && !Busy && !IsExploring &&
+        private bool CanAbandonExpedition=>Session.EncounterCount>1 && AutonomousProduct && terminalSeen && !Busy && !IsExploring &&
             !modalObject.activeSelf && !expeditionAbandoned && Session.Replay.State.Outcome==Outcome.Defeat;
 
         private void AbandonExpedition()

@@ -172,8 +172,9 @@ namespace RogueTactics.Presentation
         private void EnsureInstructionUi()
         {
             if(instructionOverlay!=null)return;
-            foreach(var id in CardOrder)
+            foreach(var look in companionCards)
             {
+                var id=look.Id;
                 var card=cardValues[id].transform.parent.GetComponent<RectTransform>();
                 MakeButton(card,"DirectCard"+id,"",0,0,card.rect.width,144,()=>RequestInstructionForAlly(id),12);
                 var direct=buttons["DirectCard"+id];direct.GetComponent<Image>().color=Color.clear;
@@ -192,12 +193,13 @@ namespace RogueTactics.Presentation
             Frame(instructionSheet,new Color(.045f,.085f,.12f,1),new Color(.45f,.57f,.66f),14);
             Label(instructionSheet,"Heading","仲間に一手を託す",16,6,338,40,19);
             Label(instructionSheet,"Help","仲間と狙う相手を選ぶ · 残り1回",16,40,338,24,12);
-            for(var i=0;i<CardOrder.Length;i++)
+            for(var i=0;i<companionCards.Length;i++)
             {
-                var id=CardOrder[i];MakeButton(instructionSheet,"DirectAlly"+id,HeroName(id),16+i*85,72,80,76,()=>{directedAlly=id;RefreshInstruction();},15);
+                var look=companionCards[i];var id=look.Id;
+                MakeButton(instructionSheet,"DirectAlly"+id,look.Name,16+i*85,72,80,76,()=>{directedAlly=id;RefreshInstruction();},15);
                 var button=buttons["DirectAlly"+id];
                 var portrait=Rect(button.transform,"Approved face",4,3,42,54).gameObject.AddComponent<RawImage>();
-                var art=CharacterArt[id[0]-'A'];portrait.texture=art;
+                var art=CharacterArt[look.ArtSlot];portrait.texture=art;
                 var uw=.5f*42/54*art.height/art.width;portrait.uvRect=new Rect(.5f-uw/2,.43f,uw,.5f);portrait.raycastTarget=false;
                 var name=button.transform.Find("Label").GetComponent<Text>();name.fontSize=12;name.rectTransform.anchoredPosition=new Vector2(2,-49);name.rectTransform.sizeDelta=new Vector2(76,25);
                 Label(button.transform,"HP", "",47,9,31,40,10,TextAnchor.MiddleCenter);
@@ -254,8 +256,8 @@ namespace RogueTactics.Presentation
 
         private void RefreshInstruction()
         {
-            foreach(var id in CardOrder)
-            {var b=buttons["DirectAlly"+id];var u=Session.Replay.State.Find(id);b.interactable=u.Alive;b.transform.Find("HP").GetComponent<Text>().text="HP\n"+u.Hp;b.GetComponent<Image>().color=id==directedAlly?new Color(.4f,.3f,.10f):new Color(.12f,.24f,.26f);}
+            foreach(var look in companionCards)
+            {var id=look.Id;var b=buttons["DirectAlly"+id];var u=Session.Replay.State.Find(id);b.interactable=u.Alive;b.transform.Find("HP").GetComponent<Text>().text="HP\n"+u.Hp;b.GetComponent<Image>().color=id==directedAlly?new Color(.4f,.3f,.10f):new Color(.12f,.24f,.26f);}
             RefreshInstructionEnemies();
             buttons["DirectConfirm"].interactable=directedAlly!="" && directedEnemy!="";
             instructionSummary.text=directedAlly==""?"誰に一手を託しますか？\n確定するまで回数は減りません":directedEnemy==""?HeroName(directedAlly)+"が狙う相手を選んでください":"";
@@ -366,8 +368,9 @@ namespace RogueTactics.Presentation
             LayoutInstructionSheet();
             var canDirect=Session.Started && !terminalSeen && !IsExploring && !modalObject.activeSelf && Session.Replay.CorrectionsLeft>0 && !retreatRequested;
             buttons["Interrupt"].gameObject.SetActive(canDirect);
-            foreach(var id in CardOrder)
+            foreach(var look in companionCards)
             {
+                var id=look.Id;
                 var direct=buttons["DirectCard"+id];
                 direct.gameObject.SetActive(canDirect && !interruptRequested && !InstructionOpen && !dead.Contains(id));
                 direct.GetComponent<RectTransform>().sizeDelta=direct.transform.parent.GetComponent<RectTransform>().rect.size;
@@ -388,7 +391,7 @@ namespace RogueTactics.Presentation
                 PositionReferenceAction("Correct",12,h-268,w-24,names+"が危ない！ モモを「"+PolicyLabels[Policies.First(preference=>preference!=Session.Preference)].Action+"」に変える（残り1回）");
                 correct.transform.Find("Label").GetComponent<Text>().fontSize=12;
             }
-            var alive=CardOrder.Count(id=>!dead.Contains(id));
+            var alive=companionCards.Count(look=>!dead.Contains(look.Id));
             var result=terminalSeen && !IsExploring && !Busy && !modalObject.activeSelf && Session.Started;
             resultBanner.gameObject.SetActive(result);
             if(result)

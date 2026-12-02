@@ -275,7 +275,7 @@ namespace RogueTactics.Tests
             yield return Capture("choice-directed-four-survivors");
         }
         private static IEnumerator ReopenSavedBattle(BattleCheckpointStore store,RenderTexture target,
-            System.Action<MobileG1View> opened,bool recovery=false)
+            System.Action<MobileG1View> opened,bool recovery=false,EncounterState encounter=null)
         {
             yield return SceneManager.LoadSceneAsync("HqExploration");
             var original=SceneManager.GetActiveScene();
@@ -286,13 +286,90 @@ namespace RogueTactics.Tests
             var view=Object.Instantiate(template,host.transform);
             var camera=Object.Instantiate(Camera.main);
             camera.targetTexture=target;
-            view.ConfigureBattlePersistence(store);
+            if(store!=null)view.ConfigureBattlePersistence(store);
+            if(encounter!=null)view.ConfigureEncounter(encounter);
             view.UseVictoryRecovery=recovery;
             yield return SceneManager.UnloadSceneAsync(original);
             host.SetActive(true);
             view.SetTestSafeArea(new Rect(0,34,390,763),390,844);
             yield return null;yield return null;
             opened(view);
+        }
+
+        [UnityTest]
+        public IEnumerator CardsAndInstructionsUseTheCurrentCompanions()
+        {
+            var baseline=Fixture.Baseline();
+            var units=baseline.Units.Where(unit=>unit.Id!="D").Select(unit=>unit.Id=="A"
+                ?new Unit(unit.Id,unit.Role,27,unit.Attack,unit.Position):unit);
+            var encounter=new EncounterState(5,5,units,baseline.Initiative.Where(id=>id!="D"));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                yield return ReopenSavedBattle(null,target,opened=>view=opened,encounter:encounter);
+                var cards=view.SafeRoot.Find("Companion portraits");
+                Assert.That(cards.Cast<Transform>().Select(card=>card.name),
+                    Is.EqualTo(new[]{"Companion A","Companion C","Companion B"}));
+                Assert.That(cards.Find("Companion A/Actual HP").GetComponent<Text>().text,Does.Contain("27"));
+                Assert.That(cards.Find("Companion C/Role meaning").GetComponent<Text>().text,Is.EqualTo("連携"));
+                Assert.That(cards.Find("Companion C/Approved portrait").GetComponent<RawImage>().texture,
+                    Is.SameAs(view.CharacterArt[2]));
+                Assert.That(view.Button("Policy").transform,Is.SameAs(cards.Find("Companion B")));
+                Press(view,"Policy");yield return null;
+                Press(view,"Attack");
+                Press(view,"ClosePolicy");yield return null;
+                Assert.That(view.Session.Preference,Is.EqualTo(Preference.DirectAttack));
+
+                Press(view,"Start");
+                view.RequestInstruction();
+                var deadline=Time.realtimeSinceStartup+15;
+                while(!view.InstructionOpen && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(view.InstructionOpen,Is.True);
+                yield return null;yield return null;
+                Assert.That(view.SafeRoot.Find("Instruction overlay/Instruction sheet/DirectAllyD"),Is.Null);
+                Assert.That(view.Field.Find("Discrete actor order/Order D"),Is.Null);
+                Press(view,"DirectAllyC");
+                Press(view,"DirectEnemyY");
+                Press(view,"DirectConfirm");
+                Assert.That(view.Session.Replay.Serialize(),Does.Contain("target:C,Y"));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SingleEncounterDefeatRetriesWithItsOwnCompanion()
+        {
+            var encounter=new EncounterState(5,5,new[]{
+                new Unit("B",Role.Protector,1,4,new GridPosition(2,2)),
+                new Unit("X",Role.Enemy,18,6,new GridPosition(2,3))
+            },new[]{"X","B"});
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                yield return ReopenSavedBattle(null,target,opened=>view=opened,true,encounter);
+                Press(view,"Start");
+                yield return WaitBattle(view,false);
+                yield return null;
+                Assert.That(view.Session.Replay.State.Outcome,Is.EqualTo(Outcome.Defeat));
+                Assert.That(view.Button("AbandonExpedition").gameObject.activeSelf,Is.False);
+                Press(view,"RetryEncounter");
+                Assert.That(view.Session.Started,Is.False);
+                Assert.That(view.Session.Replay.State.Serialize(),Is.EqualTo(encounter.Serialize()));
+                Assert.That(view.SafeRoot.Find("Companion portraits").childCount,Is.EqualTo(1));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+            }
         }
 
         [UnityTest]

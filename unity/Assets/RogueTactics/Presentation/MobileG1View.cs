@@ -82,10 +82,11 @@ namespace RogueTactics.Presentation
         {
             if(canvas!=null)throw new InvalidOperationException("Configure the encounter before the view initializes");
             if(encounter==null)throw new ArgumentNullException(nameof(encounter));
-            var allies=encounter.Units.Where(unit=>!unit.Enemy).Select(unit=>unit.Id);
+            var allies=encounter.Units.Where(unit=>!unit.Enemy);
             var enemyCount=encounter.Units.Count(unit=>unit.Enemy);
-            if(encounter.Width!=5 || encounter.Height!=5 || !new HashSet<string>(CardOrder).SetEquals(allies) || enemyCount<1 || enemyCount>4)
-                throw new ArgumentException("The battle view requires a 5 by 5 board, the four companions and one to four enemies",nameof(encounter));
+            if(encounter.Width!=5 || encounter.Height!=5 || Rules.PolicyHolder(encounter)?.Enemy!=false ||
+                allies.Any(unit=>CompanionOf(unit.Id)==null) || enemyCount<1 || enemyCount>4)
+                throw new ArgumentException("The battle view requires a 5 by 5 board, known companions including the policy holder, and one to four enemies",nameof(encounter));
             Session=new MobileG1Session(encounter);
         }
 
@@ -99,6 +100,7 @@ namespace RogueTactics.Presentation
         {
             if(AmbientOcclusion!=null)AmbientOcclusion.SetActive(true);
             Application.targetFrameRate=60;
+            BuildCompanionRoster(Session.Replay.State);
             Build(); ResetBattleView();if(ExplorationEnabled)BuildFloorUi();
             if(HqWorld)foreach(var button in buttons.Values)button.gameObject.AddComponent<HudPress>();
             if(battleStore==null && Session.EncounterCount>1 && AutonomousProduct && Application.isMobilePlatform && !Application.isEditor)
@@ -305,7 +307,7 @@ namespace RogueTactics.Presentation
                 var shadow=HqWorld?MakeContactShadow(root,u.Enemy):Sphere("Contact shadow",Vector3.zero,new Vector3(.72f,.025f,.44f),new Color(.14f,.22f,.23f));shadow.transform.SetParent(root,false);if(!HqWorld)shadow.transform.localPosition=new Vector3(0,.09f,0);
                 if(!u.Enemy)
                 {
-                    var index=u.Id[0]-'A';
+                    var index=CompanionOf(u.Id).ArtSlot;
                     if(index<CharacterArt.Length && CharacterArt[index]!=null)
                     {
                         var quad=GameObject.CreatePrimitive(PrimitiveType.Quad);quad.name="Private approved static skin";quad.transform.SetParent(root,false);
@@ -742,7 +744,7 @@ namespace RogueTactics.Presentation
             {
                 headline.text="結果と事前予想";
                 modalText.text=string.Join("\n\n",Policies.Where(p=>Session.Trials.ContainsKey(p)).Select(p=>{
-                    var t=Session.Trials[p];return "モモ："+PolicyLabels[p].Detail+"\n"+(t.Outcome==Outcome.Victory?"勝利":"終了")+" / "+t.Actions+"行動 / 生存 "+t.Alive+"人\nHP "+t.Hp.Replace("A:","シロ:").Replace("B:","モモ:").Replace("C:","ガル:").Replace("D:","ミャル:")+"\n回復残数 "+t.Heals+"\n予想："+(t.Prediction==""?"（未入力）":t.Prediction)+(DeveloperMode?"\nSHA "+t.Hash.Substring(0,16):"");
+                    var t=Session.Trials[p];return policyCompanion.Name+"："+PolicyLabels[p].Detail+"\n"+(t.Outcome==Outcome.Victory?"勝利":"終了")+" / "+t.Actions+"行動 / 生存 "+t.Alive+"人\nHP "+NamedPartyHealth(t.Hp)+"\n回復残数 "+t.Heals+"\n予想："+(t.Prediction==""?"（未入力）":t.Prediction)+(DeveloperMode?"\nSHA "+t.Hash.Substring(0,16):"");
                 }));
             }
             else
