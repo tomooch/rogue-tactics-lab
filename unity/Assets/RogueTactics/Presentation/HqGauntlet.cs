@@ -85,7 +85,7 @@ namespace RogueTactics.Presentation
             previousSurvivors=Session.Replay.State.Units.Count(u=>!u.Enemy && u.Alive);
             Auto=false;Paused=false;policyEditing=false;
             Session.Reset();Prediction.text="";ResetProjection();SetComparisonCamera(CameraPitch);
-            if(Session.FloorNumber==1)ClearSavedBattle();else SaveSettledBattle();
+            if(Session.HasReachedAnotherRoom)SaveSettledBattle();else ClearSavedBattle();
         }
         private int NextEncounter=>Session.EncounterIndex+1;
         private bool PartyInRoom(int room)
@@ -128,7 +128,7 @@ namespace RogueTactics.Presentation
                 yield return null;
             }
             visualTweenActive=false;FieldCamera.transform.position=cameraTo;SetCameraWidth(widthTo);enteringEncounter=false;Refresh();
-            if(Session.FloorNumber>1)SaveSettledBattle();
+            SaveSettledBattle();
         }
         private bool interruptRequested;
         private string directedAlly="", directedEnemy="";

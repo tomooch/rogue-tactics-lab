@@ -149,6 +149,7 @@ namespace RogueTactics.Presentation
             Prediction=input.gameObject.AddComponent<InputField>();var value=Label(input,"Value","",10,2,346,40,16);value.supportRichText=false;
             Prediction.textComponent=value;Prediction.placeholder=Label(input,"Placeholder","自分の予想（任意）",10,2,346,40,16);Prediction.placeholder.color=new Color(.61f,.71f,.70f);
             Prediction.characterLimit=120;Prediction.lineType=InputField.LineType.SingleLine;
+            Prediction.onEndEdit.AddListener(_=>{if(!Session.Started && !enteringEncounter)SaveSettledBattle();});
             MakeButton(setup,"Start","この条件で戦闘開始",12,108,366,48,StartBattle,18);
             battleControls=Rect(controls,"Battle",0,26,390,164);
             eventCaption=Label(battleControls,"Events","",16,0,358,54,17);
@@ -389,7 +390,7 @@ namespace RogueTactics.Presentation
             var obj=GameObject.CreatePrimitive(kind);obj.name=name;obj.transform.position=p;obj.transform.localScale=scale;
             var m=new Material(StoneTemplate);m.color=color;materials.Add(m);obj.GetComponent<Renderer>().sharedMaterial=m;Destroy(obj.GetComponent<Collider>());return obj;
         }
-        public void Select(Preference p) {if(Session.Started || Busy || (p==Preference.Balanced && Session.FloorNumber==1))return;Session.Select(p);ResetProjection();if(!AutonomousProduct)Prediction.text="";Refresh();if(Session.FloorNumber>1)SaveSettledBattle();}
+        public void Select(Preference p) {if(Session.Started || Busy || (p==Preference.Balanced && Session.FloorNumber==1))return;Session.Select(p);ResetProjection();if(!AutonomousProduct)Prediction.text="";Refresh();if(Session.HasReachedAnotherRoom)SaveSettledBattle();}
         public void ResetBaseline()
         {
             if(Busy)return;
@@ -493,8 +494,8 @@ namespace RogueTactics.Presentation
 
         private void SaveSettledBattle()
         {
-            if(battleStore==null || expeditionAbandoned || (!Session.Started && Session.FloorNumber==1) || Busy || visualTweenActive)return;
-            var saved=battleStore.TryWrite(Session.CaptureBattle(IsExploring?traveller.Capture():null));
+            if(battleStore==null || expeditionAbandoned || (!Session.Started && !Session.HasReachedAnotherRoom) || Busy || visualTweenActive)return;
+            var saved=battleStore.TryWrite(Session.CaptureBattle(IsExploring?traveller.Capture():null,Prediction.text));
             SetCheckpointWarning(saved?null:"戦闘を保存できませんでした");
         }
 

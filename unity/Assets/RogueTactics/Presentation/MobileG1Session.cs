@@ -136,10 +136,12 @@ namespace RogueTactics.Presentation
             correction=new BattleInput(Replay.State.Step);
         }
 
-        public BattleCheckpoint CaptureBattle(FloorCheckpoint floor=null)
+        internal bool HasReachedAnotherRoom=>FloorNumber>1 || EncounterIndex>0;
+
+        public BattleCheckpoint CaptureBattle(FloorCheckpoint floor=null,string preparationNote=null)
         {
-            if(!Started && FloorNumber==1)throw new InvalidOperationException("Start first");
-            return new BattleCheckpoint(EncounterIndex,Replay.InitialPreference,Replay.State.Step,Prediction,correction,floor,entryHealth,FloorNumber,Started,Relic,RewardResolved,AttemptId,FloorStartHealth);
+            if(!Started && !HasReachedAnotherRoom)throw new InvalidOperationException("Start first");
+            return new BattleCheckpoint(EncounterIndex,Replay.InitialPreference,Replay.State.Step,Started?Prediction:preparationNote??Prediction,correction,floor,entryHealth,FloorNumber,Started,Relic,RewardResolved,AttemptId,FloorStartHealth);
         }
 
         public void RestoreBattle(BattleCheckpoint checkpoint)
@@ -246,7 +248,7 @@ namespace RogueTactics.Presentation
             if(steps<0 || steps>Rules.ActionLimit)throw new ArgumentOutOfRangeException(nameof(steps));
             if(input!=null && (input.At<0 || input.At>steps))throw new ArgumentException("The correction must be within the saved battle",nameof(input));
             if(floorNumber<1 || floorNumber>5)throw new ArgumentOutOfRangeException(nameof(floorNumber));
-            if(!started && (floorNumber==1 || steps!=0 || input!=null || floor!=null))
+            if(!started && ((floorNumber==1 && encounterIndex<=0) || steps!=0 || input!=null || floor!=null))
                 throw new ArgumentException("Invalid battle preparation checkpoint");
             if((rewardResolved && ((floorNumber<2 || floorNumber>4) || !started)) ||
                 (relic!="" && floorNumber<3 && !rewardResolved))

@@ -866,6 +866,18 @@ namespace RogueTactics.Tests
                 Assert.That(view.Session.Replay.State.Find("A").Hp,Is.EqualTo(10));
                 var card=view.SafeRoot.Find("Companion portraits/Companion A/Actual HP").GetComponent<Text>();
                 Assert.That(card.text,Is.EqualTo("HP 10 / 18"));
+                Assert.That(store.Read(out var roomEntry),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                Assert.That(roomEntry.EncounterIndex,Is.EqualTo(1));
+                Assert.That(roomEntry.Started,Is.False);
+                view.Select(Preference.ProtectAnchor);
+                view.Prediction.text="入口でシロを守る";
+                view.SendMessage("OnApplicationPause",true);
+                yield return ReopenSavedBattle(new BattleCheckpointStore(Path.Combine(folder,"battle.json")),target,opened=>view=opened,true);
+                Assert.That(view.Session.Started,Is.False);
+                Assert.That(view.Session.EncounterIndex,Is.EqualTo(1));
+                Assert.That(view.Session.Preference,Is.EqualTo(Preference.ProtectAnchor));
+                Assert.That(view.Prediction.text,Is.EqualTo("入口でシロを守る"));
+                Assert.That(view.Session.Replay.State.Find("A").Hp,Is.EqualTo(10));
                 var entryHash=view.Session.Replay.Hash();
                 Press(view,"Start");
                 Assert.That(store.Read(out var checkpoint),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
