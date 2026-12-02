@@ -1122,7 +1122,18 @@ namespace RogueTactics.Tests
                 yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
                 Press(view,"NewExpedition");
                 Assert.That(view.Session.Started,Is.False);
+                store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                var pending=Path.Combine(folder,"records.pending.json");
+                var interruptedWrite=File.ReadAllText(pending);
                 Directory.Delete(history);
+                File.WriteAllText(history,"{");
+                Press(view,"Details");
+                yield return null;
+                Assert.That(File.ReadAllText(history),Is.EqualTo("{"));
+                Assert.That(File.ReadAllText(pending),Is.EqualTo(interruptedWrite));
+                Press(view,"Close");
+                yield return null;
                 const string oldRecord="{\"format\":1,\"items\":[{\"rules\":3,\"floor\":1,\"room\":\"G0\",\"policy\":0,\"outcome\":\"Victory\",\"note\":\"以前の遠征\"}]}";
                 File.WriteAllText(history,oldRecord);
                 Press(view,"Details");
@@ -1139,6 +1150,15 @@ namespace RogueTactics.Tests
                 Press(view,"Details");
                 var persisted=File.ReadAllText(history);
                 Assert.That(persisted.Split(new[]{source.Replay.Hash()},System.StringSplitOptions.None).Length,Is.EqualTo(2));
+                Assert.That(File.Exists(pending),Is.False);
+
+                // Recreate an interruption after the journal commit but before pending-file cleanup.
+                File.WriteAllText(pending,interruptedWrite);
+                yield return ReopenSavedBattle(new BattleCheckpointStore(Path.Combine(folder,"battle.json")),
+                    target,opened=>view=opened,true);
+                Press(view,"Details");
+                Assert.That(File.ReadAllText(history),Is.EqualTo(persisted));
+                Assert.That(File.Exists(pending),Is.False);
             }
             finally
             {

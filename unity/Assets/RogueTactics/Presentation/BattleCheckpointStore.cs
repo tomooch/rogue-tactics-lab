@@ -18,6 +18,7 @@ namespace RogueTactics.Presentation
         private const int CarriedHealthRules = 2;
         private readonly string path;
         private string HistoryPath=>Path.Combine(Path.GetDirectoryName(path),"records.json");
+        private string PendingHistoryPath=>Path.Combine(Path.GetDirectoryName(path),"records.pending.json");
         private const int HistoryLimit=200;
         internal const int HistoryRules=3;
 
@@ -128,27 +129,46 @@ namespace RogueTactics.Presentation
 
         internal bool TryReadHistory(out HistoryEntry[] entries)
         {
-            if(!TryReadStoredHistory(out entries))return false;
-            if(!HasUnsavedHistory)return true;
-            var storedAttempts=new HashSet<string>(entries.Select(entry=>entry.attempt));
-            var additions=pendingHistory.Where(entry=>!storedAttempts.Contains(entry.attempt)).ToArray();
-            if(additions.Length>0)
+            var recoveryReadable=TryReadStoredHistory(PendingHistoryPath,out var recovered);
+            if(recovered.Length>0)
             {
-                var merged=additions.Concat(entries).Take(HistoryLimit).ToArray();
-                if(!TryWriteJson(HistoryPath,JsonUtility.ToJson(new SavedHistory {format=1,items=merged})))
-                    return true; // The existing journal is readable even while new results cannot be saved.
-                entries=merged;
+                var attempts=new HashSet<string>(pendingHistory.Select(entry=>entry.attempt));
+                pendingHistory.AddRange(recovered.Where(entry=>!string.IsNullOrEmpty(entry.attempt) &&
+                    attempts.Add(entry.attempt)).Take(HistoryLimit-pendingHistory.Count));
             }
-            pendingHistory.Clear();
-            return true;
+            var readable=TryReadStoredHistory(HistoryPath,out entries);
+            if(!HasUnsavedHistory)return readable;
+            if(readable)
+            {
+                var storedAttempts=new HashSet<string>(entries.Select(entry=>entry.attempt));
+                var additions=pendingHistory.Where(entry=>!storedAttempts.Contains(entry.attempt)).ToArray();
+                var merged=additions.Concat(entries).Take(HistoryLimit).ToArray();
+                if(additions.Length==0 || WriteHistory(HistoryPath,merged))
+                {
+                    entries=merged;
+                    pendingHistory.Clear();
+                    if(recovered.Length>0)
+                    {
+                        try { File.Delete(PendingHistoryPath); }
+                        catch(Exception error) when(IsFileAccessError(error)) { } // Retried by attempt ID on next read.
+                    }
+                    return true;
+                }
+            }
+            if(recoveryReadable && !pendingHistory.Select(e=>e.attempt).SequenceEqual(recovered.Select(e=>e.attempt)))
+                WriteHistory(PendingHistoryPath,pendingHistory.ToArray());
+            return readable;
         }
 
-        private bool TryReadStoredHistory(out HistoryEntry[] entries)
+        private static bool WriteHistory(string file,HistoryEntry[] items)
+            => TryWriteJson(file,JsonUtility.ToJson(new SavedHistory {format=1,items=items}));
+
+        private static bool TryReadStoredHistory(string file,out HistoryEntry[] entries)
         {
             entries=Array.Empty<HistoryEntry>();
             try
             {
-                var data=JsonUtility.FromJson<SavedHistory>(File.ReadAllText(HistoryPath));
+                var data=JsonUtility.FromJson<SavedHistory>(File.ReadAllText(file));
                 if(data==null || data.format!=1 || data.items==null)return false;
                 entries=data.items.Where(e=>e!=null && e.floor>=1 && e.floor<=5 &&
                     Enum.IsDefined(typeof(Preference),e.policy) && !string.IsNullOrEmpty(e.room))
