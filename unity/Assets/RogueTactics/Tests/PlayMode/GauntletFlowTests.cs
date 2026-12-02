@@ -373,6 +373,50 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator LaterIntentsStayDashedWhenTheNextActorHasNoRoute()
+        {
+            var session=new MobileG1Session(5);
+            session.LoadEncounter(2);
+            session.Select(Preference.DirectAttack);
+            session.Start("");
+            Assert.That(session.Replay.Preview().Kind,Is.EqualTo(ActionKind.Telegraph));
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Assert.That(store.TryWrite(session.CaptureBattle()),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Assert.That(view.Session.FloorNumber,Is.EqualTo(5));
+                Assert.That(view.Session.Started,Is.True);
+                yield return null;
+                var routes=view.Field.GetComponentsInChildren<MobileRouteGraphic>()
+                    .Where(route=>route.name.StartsWith("Round intent")).ToArray();
+                Assert.That(routes,Is.Not.Empty);
+                Assert.That(routes.All(route=>route.Dashed),Is.True);
+                Assert.That(view.Field.Find("Next intent mark").gameObject.activeInHierarchy,Is.False);
+
+                session.Advance();
+                Assert.That(session.Replay.Preview().Kind,Is.EqualTo(ActionKind.Move));
+                Assert.That(store.TryWrite(session.CaptureBattle()),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                yield return null;
+                var first=view.Field.Find("Round intent 0").GetComponent<MobileRouteGraphic>();
+                Assert.That(first.gameObject.activeInHierarchy,Is.True);
+                Assert.That(first.Dashed,Is.False);
+                Assert.That(view.Field.Find("Next intent mark").gameObject.activeInHierarchy,Is.True);
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EnemyAppearanceFollowsItsDefinitionAcrossTheBoardAndHud()
         {
             var allies=Fixture.Baseline().Units.Where(unit=>!unit.Enemy);

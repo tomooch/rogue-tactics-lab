@@ -54,6 +54,7 @@ namespace RogueTactics.Presentation
             var titleShadow=resultTitle.gameObject.AddComponent<Shadow>();titleShadow.effectColor=new Color(.10f,.05f,0,.95f);titleShadow.effectDistance=new Vector2(1.5f,-1.5f);
             resultDetail=Label(resultBanner,"Result detail","",60,39,246,22,12,TextAnchor.MiddleCenter);
             resultBanner.gameObject.SetActive(false);
+            RefreshRoundIntents();
         }
         private void EnsureRoundIntentCapacity(int count)
         {
@@ -307,12 +308,14 @@ namespace RogueTactics.Presentation
         {
             if(nextIntentMark==null)return;
             var show=GauntletRules && Session.Started && !Busy && !terminalSeen && !modalObject.activeSelf && !IsExploring;
-            var plans=(show || InstructionOpen)?CurrentVisibleIntents().Where(p=>p.Kind==ActionKind.Move || p.Target!="").ToList():new List<Plan>();
+            var plans=(show || InstructionOpen)?CurrentVisibleIntents():System.Array.Empty<Plan>();
             EnsureRoundIntentCapacity(plans.Count);
             nextIntentMark.gameObject.SetActive(false);
             for(var i=0;i<roundIntents.Count;i++)
             {
-                var g=roundIntents[i];var active=i<plans.Count;g.gameObject.SetActive(active);if(!active)continue;
+                var g=roundIntents[i];
+                var active=i<plans.Count && (plans[i].Kind==ActionKind.Move || plans[i].Target!="");
+                g.gameObject.SetActive(active);if(!active)continue;
                 var p=plans[i];var actor=Session.Replay.State.Find(p.Actor);
                 // First actor is the next to move: solid and bright. Later ones are dashed and fainter: still their
                 // present intent, not a forecast.
