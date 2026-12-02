@@ -1111,7 +1111,7 @@ namespace RogueTactics.Tests
             try
             {
                 Directory.CreateDirectory(folder);
-                var matching="{\"rules\":3,\"room\":\"G0\",\"floor\":1,\"policy\":1,\"outcome\":\"Victory\",\"note\":\"橋を守る\"}";
+                var matching="{\"rules\":3,\"room\":\"G0\",\"floor\":1,\"policy\":1,\"outcome\":\"Victory\",\"note\":\"<b>橋を守る𠮷の予想\"}";
                 var other="{\"rules\":3,\"room\":\"R01\",\"floor\":2,\"policy\":0,\"outcome\":\"Victory\",\"note\":\"別の部屋\"}";
                 var oldRule="{\"rules\":2,\"room\":\"G0\",\"floor\":1,\"policy\":0,\"outcome\":\"Defeat\",\"note\":\"昔の予想\"}";
                 File.WriteAllText(Path.Combine(folder,"records.json"),"{\"format\":1,\"items\":["+
@@ -1119,13 +1119,15 @@ namespace RogueTactics.Tests
                 yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
                 var summary=view.SafeRoot.Find("Boundary").GetComponent<Text>().text;
                 Assert.That(summary,Does.Contain("勝利"));
-                Assert.That(summary,Does.Contain("橋を守る"));
+                Assert.That(summary,Does.EndWith("<b>橋を守る𠮷…"));
+                Assert.That(view.SafeRoot.Find("Boundary").GetComponent<Text>().supportRichText,Is.False);
                 Assert.That(summary,Does.Not.Contain("別の部屋"));
                 Press(view,"Details");
                 yield return null;
                 string Journal()=>view.SafeRoot.GetComponentsInChildren<Text>()
                     .Single(label=>label.text.Contains("戦闘履歴（新しい順）")).text;
                 Assert.That(Journal(),Does.Contain("1 / 2"));
+                Assert.That(Journal(),Does.Contain("<b>橋を守る𠮷の予想"));
                 Assert.That(Journal(),Does.Contain("初期配置"));
                 Press(view,"RecordDown");
                 yield return null;

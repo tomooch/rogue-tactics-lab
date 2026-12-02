@@ -124,7 +124,7 @@ namespace RogueTactics.Presentation
             SafeRoot=Rect(canvas.transform,"SafeArea",0,0,390,844);SafeRoot.anchorMin=Vector2.zero;SafeRoot.anchorMax=Vector2.one;SafeRoot.offsetMin=SafeRoot.offsetMax=Vector2.zero;
             var titlePlate=Rect(SafeRoot,"Title plate",12,10,266,56).gameObject.AddComponent<Image>();titlePlate.color=new Color(.035f,.09f,.13f,.84f);titlePlate.raycastTarget=false;
             Label(SafeRoot,"Title","天空の遺跡",24,13,242,30,20);
-            Label(SafeRoot,"Boundary","モモのカードで方針を選ぶ",24,44,242,18,11);
+            Label(SafeRoot,"Boundary","モモのカードで方針を選ぶ",24,44,242,18,11).supportRichText=false;
             MakeButton(SafeRoot,"Details","記録",322,6,56,44,()=>OpenDetails(false),14);
             BuildStage();BuildEffects();
             Field=Rect(SafeRoot,"Field",0,60,390,520);fieldImage=Field.gameObject.AddComponent<RawImage>();fieldImage.texture=fieldTarget;fieldImage.raycastTarget=false;Field.SetAsFirstSibling();

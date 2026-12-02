@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq;
 using RogueTactics.Core.G1;
 using UnityEngine;
@@ -151,7 +152,8 @@ namespace RogueTactics.Presentation
             var entry=entries.FirstOrDefault(item=>item.floor==Session.FloorNumber && item.room==Session.RoomId);
             if(entry==null)return;
             var note=(entry.note??"").Replace("\r"," ").Replace("\n"," ").Trim();
-            if(note.Length>9)note=note.Substring(0,8)+"…";
+            var elements=StringInfo.ParseCombiningCharacters(note);
+            if(elements.Length>9)note=note.Substring(0,elements[8])+"…";
             var label=entry.rules==BattleCheckpointStore.HistoryRules?"前回":"旧規則";
             previousRoomSummary=label+" "+PolicyLabels[(Preference)entry.policy].Short+" · "+HistoryOutcome(entry)+
                 (note.Length==0?"":" · 予想 "+note);
