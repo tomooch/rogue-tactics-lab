@@ -144,8 +144,11 @@ namespace RogueTactics.Presentation
             return new BattleCheckpoint(EncounterIndex,Replay.InitialPreference,Replay.State.Step,Started?Prediction:preparationNote??Prediction,correction,floor,entryHealth,FloorNumber,Started,Relic,RewardResolved,AttemptId,FloorStartHealth);
         }
 
-        public void RestoreBattle(BattleCheckpoint checkpoint)
+        public void RestoreBattle(BattleCheckpoint checkpoint) => RestoreBattle(checkpoint,out _);
+
+        internal void RestoreBattle(BattleCheckpoint checkpoint,out ResolvedStep directedResult)
         {
+            directedResult=null;
             if(checkpoint==null)throw new ArgumentNullException(nameof(checkpoint));
             if(checkpoint.FloorNumber!=FloorNumber || checkpoint.EncounterIndex!=EncounterIndex)throw new ArgumentException("Load the saved encounter before restoring its battle",nameof(checkpoint));
 
@@ -153,7 +156,10 @@ namespace RogueTactics.Presentation
             for(var step=0;step<=checkpoint.Steps;step++)
             {
                 if(checkpoint.Input?.At==step)checkpoint.Input.Apply(restored);
-                if(step<checkpoint.Steps)restored.Advance();
+                if(step==checkpoint.Steps)break;
+                var directedActor=restored.PendingTargetActor;
+                var result=restored.Advance();
+                if(directedActor!=null && restored.PendingTargetActor==null)directedResult=result;
             }
 
             if(checkpoint.RewardResolved && (EncounterIndex!=EncounterCount-1 || restored.State.Outcome!=Outcome.Victory))

@@ -747,6 +747,10 @@ namespace RogueTactics.Tests
                 Assert.That(view.DisplayedEvents.Select(e=>e.Serialize()),Is.EqualTo(source.Replay.Events.Select(e=>e.Serialize())));
                 Assert.That(view.Session.Replay.CorrectionsLeft,Is.Zero);
                 Assert.That(view.Paused,Is.True);
+                var receipt=view.SafeRoot.Find("Instruction receipt panel/Instruction receipt").GetComponent<Text>();
+                Assert.That(receipt.gameObject.activeInHierarchy,Is.True);
+                Assert.That(receipt.text,Does.Contain("ガル"));
+                Assert.That(receipt.text,Does.Contain("次の行動を待っています"));
                 var ally=source.Replay.State.Find("A");
                 Assert.That(ally.Hp,Is.LessThan(ally.MaxHp));
                 var hpLabel=view.SafeRoot.Find("Companion portraits/Companion A/Actual HP").GetComponent<Text>();
@@ -759,6 +763,13 @@ namespace RogueTactics.Tests
                 view.SendMessage("OnApplicationPause",true);
                 Assert.That(store.Read(out var saved),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
                 Assert.That(saved.Steps,Is.EqualTo(previousStep),"Interruption during animation keeps the last fully shown step");
+
+                while(source.Replay.State.Outcome==Outcome.Active)source.Advance();
+                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Assert.That(view.SafeRoot.Find("Result banner/Result detail").GetComponent<Text>().text,
+                    Does.Contain("ガルへの指示"));
+                Assert.That(view.Session.Replay.Hash(),Is.EqualTo(source.Replay.Hash()));
 
                 // Restore a finished battle into a different fresh view as though restarted.
                 var finished=new MobileG1Session();

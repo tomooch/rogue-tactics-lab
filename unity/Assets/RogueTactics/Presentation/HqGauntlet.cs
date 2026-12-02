@@ -136,6 +136,13 @@ namespace RogueTactics.Presentation
         private readonly Dictionary<string,Button> instructionEnemies=new Dictionary<string,Button>();
         private Text instructionSummary, instructionReceipt;
         private string orderedActor="", orderedTarget="", instructionReceiptText="";
+        private void SetPendingInstructionReceipt(string actor,string target)
+        {
+            orderedActor=actor;
+            orderedTarget=target;
+            instructionReceiptText=HeroName(actor)+" → "+HeroName(target)+" · 次の行動を待っています";
+        }
+
         private void UpdateInstructionReceipt(ResolvedStep step)
         {
             if(orderedActor=="")return;
@@ -145,7 +152,7 @@ namespace RogueTactics.Presentation
                 instructionReceiptText=HeroName(orderedActor)+"への指示："+(step.Plan.Kind==ActionKind.Attack?HeroName(orderedTarget)+"に"+hits+"ダメージ":step.Plan.Kind==ActionKind.Move?"1マス接近した":"進めず待機した");
                 orderedActor="";orderedTarget="";
             }
-            else if(!Session.Replay.State.Find(orderedActor).Alive || !Session.Replay.State.Find(orderedTarget).Alive)
+            else if(!step.State.Find(orderedActor).Alive || !step.State.Find(orderedTarget).Alive)
             {
                 instructionReceiptText="指示は終了：仲間か対象が戦闘不能になった";
                 orderedActor="";orderedTarget="";
@@ -285,8 +292,7 @@ namespace RogueTactics.Presentation
             PlayHaptic();
             sfx?.Play(Sfx.Cue.UiCorrect);
             SaveSettledBattle();
-            orderedActor=directedAlly;orderedTarget=directedEnemy;
-            instructionReceiptText=HeroName(orderedActor)+" → "+HeroName(orderedTarget)+" · 次の行動を待っています";
+            SetPendingInstructionReceipt(directedAlly,directedEnemy);
             captions.Add(HeroName(directedAlly)+"に指示："+HeroName(directedEnemy)+"を狙う（次の1行動）");
             CancelInstruction();
         }

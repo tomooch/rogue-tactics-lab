@@ -412,6 +412,7 @@ namespace RogueTactics.Presentation
             if(status==BattleCheckpointReadStatus.Loaded)
             {
                 MobileG1Session restored=null;
+                ResolvedStep directedResult=null;
                 FloorTraveller restoredTravel=null;
                 try
                 {
@@ -419,7 +420,7 @@ namespace RogueTactics.Presentation
                         throw new ArgumentException("Saved floor requires expedition mode");
                     restored=Session.EncounterCount==1?Session:new MobileG1Session(checkpoint.FloorNumber,checkpoint.EntryRelic);
                     if(restored.EncounterCount>1)restored.LoadEncounter(checkpoint.EncounterIndex,checkpoint.EntryHealth);
-                    restored.RestoreBattle(checkpoint);
+                    restored.RestoreBattle(checkpoint,out directedResult);
                     if(checkpoint.Floor!=null)
                     {
                         if(!ExplorationEnabled || restored.Replay.State.Outcome!=Outcome.Victory)
@@ -446,7 +447,7 @@ namespace RogueTactics.Presentation
                         displayedKnown.UnionWith(currentRoom.KnownCells);
                         floorScenery.Reveal(floorMap,displayedKnown);
                     }
-                    ApplyRestoredBattle();
+                    ApplyRestoredBattle(checkpoint.Input,directedResult);
                     if(terminalSeen)RecordFinishedBattle();
                     if(restoredTravel!=null)EnterExploration(restoredTravel);
                     else if(floorMini!=null)floorMini.Configure(floorMap,displayedKnown,KnownMapActors());
@@ -518,11 +519,11 @@ namespace RogueTactics.Presentation
             if(canvas==null || Session.Started || Busy || IsExploring)
                 throw new InvalidOperationException("Restore into a prepared battle before it starts");
 
-            Session.RestoreBattle(checkpoint);
-            ApplyRestoredBattle();
+            Session.RestoreBattle(checkpoint,out var directedResult);
+            ApplyRestoredBattle(checkpoint.Input,directedResult);
         }
 
-        private void ApplyRestoredBattle()
+        private void ApplyRestoredBattle(BattleInput input,ResolvedStep directedResult)
         {
             ResetProjection();
             Auto=false;
@@ -530,8 +531,11 @@ namespace RogueTactics.Presentation
             Paused=Session.Started && !terminalSeen;
             Prediction.text=Session.Prediction;
             shownStep=Session.Replay.State.Step;
-            orderedActor=Session.Replay.PendingTargetActor??"";
-            orderedTarget=Session.Replay.PendingTarget??"";
+            if(!string.IsNullOrEmpty(input?.Actor))
+            {
+                SetPendingInstructionReceipt(input.Actor,input.Target);
+                if(directedResult!=null)UpdateInstructionReceipt(directedResult);
+            }
 
             foreach(var e in Session.Replay.Events)
             {
