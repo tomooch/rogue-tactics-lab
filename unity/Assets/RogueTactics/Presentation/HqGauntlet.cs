@@ -237,7 +237,8 @@ namespace RogueTactics.Presentation
                     label.fontSize=11;label.rectTransform.anchoredPosition=new Vector2(46,-2);label.rectTransform.sizeDelta=new Vector2(114,56);
                 }
                 var portrait=button.GetComponentInChildren<SpiritPortraitGraphic>();
-                portrait.Kind=SpiritOf(id);portrait.Alt=HqCreature.AltOf(id);portrait.SetVerticesDirty();
+                var appearance=HqCreature.AppearanceOf(enemy);
+                portrait.Kind=appearance.Kind;portrait.Alt=appearance.Alternate;portrait.SetVerticesDirty();
                 button.GetComponent<RectTransform>().anchoredPosition=new Vector2(16+i%2*174,-(158+i/2*66));
                 button.gameObject.SetActive(true);
                 button.interactable=enemy.Alive;

@@ -57,8 +57,10 @@ namespace RogueTactics.Presentation
         private void Face(Pose pose,float side){if(side!=0)pose.Mirrored=side>0;}
         private Color TintOf(string id)
         {
-            var companion=Session.Replay.State.Find(id)?.Enemy==false?CompanionOf(id):null;
-            return companion?.EffectTint??HqCreature.TintOf(SpiritOf(id),HqCreature.AltOf(id));
+            var actor=Session.Replay.State.Find(id);
+            if(actor?.Enemy!=true)return CompanionOf(id)?.EffectTint??HqCreature.WardenGold;
+            var appearance=HqCreature.AppearanceOf(actor);
+            return HqCreature.TintOf(appearance.Kind,appearance.Alternate);
         }
         private Vector3 Ground(string id)=>pawns[id].position;
         // Where a blow lands on, or leaves, a body.

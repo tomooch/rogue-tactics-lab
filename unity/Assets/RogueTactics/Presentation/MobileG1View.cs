@@ -323,8 +323,9 @@ namespace RogueTactics.Presentation
                     if(!HqWorld)shadow.transform.localPosition+=Vector3.forward*.55f;
                     if(HqWorld)
                     {
-                        bodies[u.Id]=HqCreature.Build(root,StoneTemplate,SpiritOf(u.Id),HqCreature.AltOf(u.Id),FieldCamera);
-                        enemyVisualKinds[u.Id]=SpiritOf(u.Id);
+                        var appearance=HqCreature.AppearanceOf(u);
+                        bodies[u.Id]=HqCreature.Build(root,StoneTemplate,appearance.Kind,appearance.Alternate,FieldCamera);
+                        enemyVisuals[u.Id]=appearance;
                     }
                     else
                     {
@@ -347,11 +348,12 @@ namespace RogueTactics.Presentation
             hpBars[u.Id]=bar;
         }
 
-        private readonly Dictionary<string,SpiritKind> enemyVisualKinds=new Dictionary<string,SpiritKind>();
+        private readonly Dictionary<string,(SpiritKind Kind,bool Alternate)> enemyVisuals =
+            new Dictionary<string,(SpiritKind Kind,bool Alternate)>();
         private void SyncEnemyVisuals()
         {
             if(!HqWorld)return;
-            foreach(var id in enemyVisualKinds.Keys.Where(id=>Session.Replay.State.Find(id)==null))
+            foreach(var id in enemyVisuals.Keys.Where(id=>Session.Replay.State.Find(id)==null))
             {
                 pawns[id].gameObject.SetActive(false);
                 badges[id].gameObject.SetActive(false);
@@ -360,8 +362,8 @@ namespace RogueTactics.Presentation
             {
                 var id=enemy.Id;
                 if(!badges.ContainsKey(id))BuildHpBadge(enemy);
-                var kind=SpiritOf(id);
-                if(enemyVisualKinds.TryGetValue(id,out var current) && current==kind)continue;
+                var appearance=HqCreature.AppearanceOf(enemy);
+                if(enemyVisuals.TryGetValue(id,out var current) && current==appearance)continue;
                 var root=new GameObject("Fixture "+id).transform;
                 if(pawns.TryGetValue(id,out var previous))
                 {
@@ -372,8 +374,8 @@ namespace RogueTactics.Presentation
                 pawns[id]=root;
                 MakeKnownPositionMarker(root,true);
                 MakeContactShadow(root,true).transform.SetParent(root,false);
-                bodies[id]=HqCreature.Build(root,StoneTemplate,kind,HqCreature.AltOf(id),FieldCamera);
-                enemyVisualKinds[id]=kind;
+                bodies[id]=HqCreature.Build(root,StoneTemplate,appearance.Kind,appearance.Alternate,FieldCamera);
+                enemyVisuals[id]=appearance;
                 var anim=root.GetComponent<Gfx.HqCreatureAnim>();
                 if(anim!=null)spirits[id]=anim;
                 else spirits.Remove(id);

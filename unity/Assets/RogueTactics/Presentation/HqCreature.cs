@@ -1,20 +1,30 @@
 using System.Collections.Generic;
+using RogueTactics.Core.G1;
 using RogueTactics.Presentation.Gfx;
 using UnityEngine;
 namespace RogueTactics.Presentation
 {
-    // Locally authored ruin creatures. Visuals only; their identity and HP stay X/Y in Core.
+    // Locally authored ruin creatures. Core owns the identity, HP and behavior of each enemy.
     // One look means one behaviour (design/overall/05_AGENCY.md 3.5): moss and bloom spirits are kept for the
     // nearest / weakest hunters of later floors; the first floor's anchor hunters are wardens.
-    // Cap, Bat and Guardian are the later floors' kinds (design/specs/02_ENEMIES.md 4-6); their looks exist before
-    // their Core behaviour so the Executor only has to map ids to kinds.
+    // Cap, Bat and Guardian are the later floors' kinds (design/specs/02_ENEMIES.md 4-6).
     public enum SpiritKind { Moss, Bloom, Warden, Cap, Bat, Guardian }
     // The body mesh (name, shape, transform) is the anchor other code measures, so it is built exactly as before;
     // everything that makes the spirit feel alive is the toon material, the face turned to the camera and HqCreatureAnim.
     public static class HqCreature
     {
-        // Which look each Core enemy wears. Today every enemy is the G1 anchor hunter, so all are wardens;
-        // X wears the gold gem, Y the teal one. Replace with the roster once enemy kinds exist (design/CODE_BRIDGE.md).
+        internal static (SpiritKind Kind,bool Alternate) AppearanceOf(Unit enemy) =>
+            (enemy.Kind switch
+            {
+                EnemyKind.Moss => SpiritKind.Moss,
+                EnemyKind.Bloom => SpiritKind.Bloom,
+                EnemyKind.Cap => SpiritKind.Cap,
+                EnemyKind.Bat => SpiritKind.Bat,
+                EnemyKind.Guardian => SpiritKind.Guardian,
+                _ => SpiritKind.Warden
+            },enemy.AlternateAppearance);
+
+        // Legacy ID-only captions have no encounter definition to resolve.
         public static SpiritKind KindOf(string id)=>SpiritKind.Warden;
         public static bool AltOf(string id)=>id=="Y";
         public static readonly Color WardenGold=new Color(1f,.80f,.30f),WardenTeal=new Color(.36f,.92f,.86f);

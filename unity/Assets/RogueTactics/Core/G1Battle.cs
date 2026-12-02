@@ -24,6 +24,8 @@ namespace RogueTactics.Core.G1
         public string Id { get; }
         public Role Role { get; }
         public EnemyKind Kind { get; }
+        // Authored encounter metadata. Combat and replay serialization ignore appearance.
+        public bool AlternateAppearance { get; }
         public bool Enemy => Role == Role.Enemy;
         public int MaxHp { get; }
         public int Attack { get; }
@@ -33,10 +35,15 @@ namespace RogueTactics.Core.G1
         public Unit(string id, Role role, int hp, int attack, GridPosition position)
             : this(id,role,hp,attack,position,EnemyKind.Hunter) {}
         public Unit(string id, Role role, int hp, int attack, GridPosition position, EnemyKind kind)
+            : this(id,role,hp,attack,position,kind,false) {}
+        public Unit(string id, Role role, int hp, int attack, GridPosition position, EnemyKind kind, bool alternateAppearance)
         {
             if(!Enum.IsDefined(typeof(EnemyKind),kind) || (role!=Role.Enemy && kind!=EnemyKind.Hunter))
                 throw new ArgumentOutOfRangeException(nameof(kind));
+            if(alternateAppearance && role!=Role.Enemy)
+                throw new ArgumentOutOfRangeException(nameof(alternateAppearance));
             Id=id; Role=role; Hp=MaxHp=hp; Attack=attack; Position=position; Kind=kind;
+            AlternateAppearance=alternateAppearance;
         }
         internal Unit(string id, Role role, int maxHp, int hp, int attack, GridPosition position)
             : this(id, role, maxHp, attack, position)
@@ -44,7 +51,7 @@ namespace RogueTactics.Core.G1
             if(hp<=0 || hp>maxHp)throw new ArgumentOutOfRangeException(nameof(hp));
             Hp=hp;
         }
-        internal Unit Copy() => new Unit(Id, Role, MaxHp, Attack, Position, Kind) { Hp = Hp };
+        internal Unit Copy() => new Unit(Id, Role, MaxHp, Attack, Position, Kind, AlternateAppearance) { Hp = Hp };
     }
 
     public sealed class BattleRules
@@ -234,7 +241,7 @@ namespace RogueTactics.Core.G1
             new Unit("C", Role.Flanker, 12, 4, new GridPosition(3,3)),
             new Unit("D", Role.Support, 10, 2, new GridPosition(1,1)),
             new Unit("X", Role.Enemy, 18, 6, new GridPosition(2,3)),
-            new Unit("Y", Role.Enemy, 14, 5, new GridPosition(3,2)) });
+            new Unit("Y", Role.Enemy, 14, 5, new GridPosition(3,2), EnemyKind.Hunter, alternateAppearance:true) });
         // Gauntlet experiment: the same four allies meet differently placed guardians.
         // Encounter 0 is the frozen G1 fixture. Later layouts were chosen so that neither
         // preference is always right (see VERIFICATION). Allies always start at full HP.
@@ -249,14 +256,14 @@ namespace RogueTactics.Core.G1
                     new Unit("C", Role.Flanker, 12, 4, new GridPosition(1,0)),
                     new Unit("D", Role.Support, 10, 2, new GridPosition(0,4)),
                     new Unit("X", Role.Enemy, 15, 5, new GridPosition(1,3)),
-                    new Unit("Y", Role.Enemy, 11, 4, new GridPosition(2,3)) }, new[] { "B", "D", "Y", "X", "A", "C" });
+                    new Unit("Y", Role.Enemy, 11, 4, new GridPosition(2,3), EnemyKind.Hunter, alternateAppearance:true) }, new[] { "B", "D", "Y", "X", "A", "C" });
                 case 2: return new EncounterState(5, 5, new[] {
                     new Unit("A", Role.Anchor, 18, 5, new GridPosition(2,3)),
                     new Unit("B", Role.Protector, 16, 4, new GridPosition(3,0)),
                     new Unit("C", Role.Flanker, 12, 4, new GridPosition(4,3)),
                     new Unit("D", Role.Support, 10, 2, new GridPosition(1,4)),
                     new Unit("X", Role.Enemy, 18, 5, new GridPosition(2,1)),
-                    new Unit("Y", Role.Enemy, 22, 7, new GridPosition(0,2)) }, new[] { "Y", "D", "A", "X", "C", "B" });
+                    new Unit("Y", Role.Enemy, 22, 7, new GridPosition(0,2), EnemyKind.Hunter, alternateAppearance:true) }, new[] { "Y", "D", "A", "X", "C", "B" });
                 default: throw new ArgumentOutOfRangeException(nameof(index));
             }
         }
@@ -269,15 +276,15 @@ namespace RogueTactics.Core.G1
         {
             "R01" => Room((0,1),(4,0),(0,0),(3,1),
                 new Unit("X",Role.Enemy,14,5,new GridPosition(2,0),EnemyKind.Moss),
-                new Unit("Y",Role.Enemy,10,5,new GridPosition(2,2),EnemyKind.Bloom),
+                new Unit("Y",Role.Enemy,10,5,new GridPosition(2,2),EnemyKind.Bloom,alternateAppearance:true),
                 new[]{"C","X","D","A","B","Y"}),
             "R04" => Room((0,0),(1,4),(3,1),(2,2),
                 new Unit("X",Role.Enemy,13,5,new GridPosition(0,2),EnemyKind.Bloom),
-                new Unit("Y",Role.Enemy,15,5,new GridPosition(1,1),EnemyKind.Moss),
+                new Unit("Y",Role.Enemy,15,5,new GridPosition(1,1),EnemyKind.Moss,alternateAppearance:true),
                 new[]{"C","D","X","Y","A","B"}),
             "R09" => Room((3,3),(0,2),(4,0),(1,3),
                 new Unit("X",Role.Enemy,15,6,new GridPosition(2,2),EnemyKind.Moss),
-                new Unit("Y",Role.Enemy,14,4,new GridPosition(3,1),EnemyKind.Bloom),
+                new Unit("Y",Role.Enemy,14,4,new GridPosition(3,1),EnemyKind.Bloom,alternateAppearance:true),
                 new[]{"D","Y","A","B","X","C"}),
             _ => throw new ArgumentOutOfRangeException(nameof(id))
         };
@@ -301,15 +308,15 @@ namespace RogueTactics.Core.G1
         {
             "R07" => FloorTwoRooms.BuildRoom(new[]{(2,3),(3,3),(4,3),(4,4)},new[]{
                 new Unit("X",Role.Enemy,16,6,new GridPosition(2,1),EnemyKind.Moss),
-                new Unit("Y",Role.Enemy,14,6,new GridPosition(3,1),EnemyKind.Moss)},
+                new Unit("Y",Role.Enemy,14,6,new GridPosition(3,1),EnemyKind.Moss,alternateAppearance:true)},
                 new[]{"A","B","C","D","X","Y"},rules),
             "R02" => FloorTwoRooms.BuildRoom(new[]{(1,1),(0,1),(3,2),(4,2)},new[]{
                 new Unit("X",Role.Enemy,15,6,new GridPosition(3,0),EnemyKind.Moss),
-                new Unit("Y",Role.Enemy,17,6,new GridPosition(1,3),EnemyKind.Moss)},
+                new Unit("Y",Role.Enemy,17,6,new GridPosition(1,3),EnemyKind.Moss,alternateAppearance:true)},
                 new[]{"D","Y","A","B","X","C"},rules),
             "R05" => FloorTwoRooms.BuildRoom(new[]{(0,3),(4,0),(3,0),(3,4)},new[]{
                 new Unit("X",Role.Enemy,11,4,new GridPosition(4,2),EnemyKind.Bloom),
-                new Unit("Y",Role.Enemy,16,6,new GridPosition(1,2),EnemyKind.Moss),
+                new Unit("Y",Role.Enemy,16,6,new GridPosition(1,2),EnemyKind.Moss,alternateAppearance:true),
                 new Unit("Z",Role.Enemy,18,6,new GridPosition(2,2),EnemyKind.Moss)},
                 new[]{"Y","C","X","D","B","Z","A"},rules),
             _ => throw new ArgumentOutOfRangeException(nameof(id))
@@ -322,15 +329,15 @@ namespace RogueTactics.Core.G1
         {
             "R08" => FloorTwoRooms.BuildRoom(new[]{(0,3),(3,4),(1,1),(1,0)},new[]{
                 new Unit("X",Role.Enemy,20,3,new GridPosition(4,2),EnemyKind.Cap),
-                new Unit("Y",Role.Enemy,14,5,new GridPosition(3,2),EnemyKind.Moss)},
+                new Unit("Y",Role.Enemy,14,5,new GridPosition(3,2),EnemyKind.Moss,alternateAppearance:true)},
                 new[]{"C","A","D","B","Y","X"},rules),
             "R06" => FloorTwoRooms.BuildRoom(new[]{(1,1),(2,0),(0,1),(0,3)},new[]{
                 new Unit("X",Role.Enemy,18,6,new GridPosition(2,3),EnemyKind.Moss),
-                new Unit("Y",Role.Enemy,8,4,new GridPosition(4,1),EnemyKind.Bat)},
+                new Unit("Y",Role.Enemy,8,4,new GridPosition(4,1),EnemyKind.Bat,alternateAppearance:true)},
                 new[]{"B","A","Y","X","C","D"},rules),
             "R10" => FloorTwoRooms.BuildRoom(new[]{(3,3),(1,4),(2,2),(3,2)},new[]{
                 new Unit("X",Role.Enemy,14,6,new GridPosition(3,0),EnemyKind.Moss),
-                new Unit("Y",Role.Enemy,18,5,new GridPosition(4,1),EnemyKind.Moss),
+                new Unit("Y",Role.Enemy,18,5,new GridPosition(4,1),EnemyKind.Moss,alternateAppearance:true),
                 new Unit("Z",Role.Enemy,12,4,new GridPosition(1,1),EnemyKind.Bloom)},
                 new[]{"Y","A","B","C","Z","D","X"},rules),
             _ => throw new ArgumentOutOfRangeException(nameof(id))
@@ -343,16 +350,16 @@ namespace RogueTactics.Core.G1
         {
             0 => FloorTwoRooms.BuildRoom(new[]{(3,1),(2,0),(3,4),(3,0)},new[]{
                 new Unit("X",Role.Enemy,10,4,new GridPosition(1,3),EnemyKind.Bloom),
-                new Unit("Y",Role.Enemy,12,5,new GridPosition(2,2),EnemyKind.Bloom),
+                new Unit("Y",Role.Enemy,12,5,new GridPosition(2,2),EnemyKind.Bloom,alternateAppearance:true),
                 new Unit("Z",Role.Enemy,18,6,new GridPosition(4,2),EnemyKind.Moss)},
                 new[]{"B","Z","C","Y","A","X","D"},rules),
             1 => FloorTwoRooms.BuildRoom(new[]{(4,0),(3,2),(1,3),(0,4)},new[]{
                 new Unit("X",Role.Enemy,18,6,new GridPosition(4,4),EnemyKind.Moss),
-                new Unit("Y",Role.Enemy,14,5,new GridPosition(2,4),EnemyKind.Moss)},
+                new Unit("Y",Role.Enemy,14,5,new GridPosition(2,4),EnemyKind.Moss,alternateAppearance:true)},
                 new[]{"B","Y","X","C","A","D"},rules),
             2 => FloorTwoRooms.BuildRoom(new[]{(2,1),(3,1),(1,1),(4,1)},new[]{
                 new Unit("X",Role.Enemy,40,8,new GridPosition(2,3),EnemyKind.Guardian),
-                new Unit("Y",Role.Enemy,14,5,new GridPosition(4,3),EnemyKind.Moss)},
+                new Unit("Y",Role.Enemy,14,5,new GridPosition(4,3),EnemyKind.Moss,alternateAppearance:true)},
                 new[]{"X","C","A","Y","B","D"},rules),
             _ => throw new ArgumentOutOfRangeException(nameof(index))
         };

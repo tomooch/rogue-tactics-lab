@@ -97,18 +97,13 @@ namespace RogueTactics.Presentation
             };
         private static readonly Preference[] Policies=PolicyLabels.Keys.OrderBy(preference=>preference).ToArray();
         private static string LegacyHeroName(string id)=>CompanionOf(id)?.Name??HqCreature.NameOf(id);
-        private SpiritKind SpiritOf(string id) => Session.Replay.State.Find(id)?.Kind switch
+        private string HeroName(string id)
         {
-            EnemyKind.Moss => SpiritKind.Moss,
-            EnemyKind.Bloom => SpiritKind.Bloom,
-            EnemyKind.Cap => SpiritKind.Cap,
-            EnemyKind.Bat => SpiritKind.Bat,
-            EnemyKind.Guardian => SpiritKind.Guardian,
-            _ => SpiritKind.Warden
-        };
-        private string HeroName(string id)=>Session.Replay.State.Find(id)?.Enemy==true
-            ? HqCreature.NameOf(SpiritOf(id),HqCreature.AltOf(id))
-            : LegacyHeroName(id);
+            var unit=Session.Replay.State.Find(id);
+            if(unit?.Enemy!=true)return LegacyHeroName(id);
+            var appearance=HqCreature.AppearanceOf(unit);
+            return HqCreature.NameOf(appearance.Kind,appearance.Alternate);
+        }
         public void SetDeveloperMode(bool enabled)
         {
             if(enabled)CloseReferenceMemo();
@@ -314,11 +309,16 @@ namespace RogueTactics.Presentation
             {
                 var id=initiative[(start+i)%initiative.Count];var f=orderFrames.TryGetValue(id,out var existing)?existing:BuildOrderTile(id);f.gameObject.SetActive(!dead.Contains(id));if(dead.Contains(id))continue;
                 f.rectTransform.anchoredPosition=new Vector2(slot*(Field.rect.width-24)/initiative.Count,-19);slot++;
-                var enemy=state.Find(id).Enemy;
-                var actorLabel=f.transform.Find("Actor").GetComponent<Text>();actorLabel.gameObject.SetActive(enemy);
+                var actor=state.Find(id);
+                var actorLabel=f.transform.Find("Actor").GetComponent<Text>();actorLabel.gameObject.SetActive(actor.Enemy);
                 // The strip's tiles are 22 px: allies are told apart by their portrait, spirits by one glyph (developer mode too;
                 // a full name wraps to two lines there and overflows the tile).
-                actorLabel.text=enemy?HqCreature.GlyphOf(SpiritOf(id),HqCreature.AltOf(id)):HeroName(id);
+                if(actor.Enemy)
+                {
+                    var appearance=HqCreature.AppearanceOf(actor);
+                    actorLabel.text=HqCreature.GlyphOf(appearance.Kind,appearance.Alternate);
+                }
+                else actorLabel.text=HeroName(id);
                 if(!DeveloperMode)
                 {f.rectTransform.anchoredPosition=new Vector2((slot-1)*34,-19);f.rectTransform.sizeDelta=new Vector2(32,28);actorLabel.rectTransform.anchoredPosition=Vector2.zero;actorLabel.rectTransform.sizeDelta=new Vector2(32,26);}
                 f.color=id==shownActor?new Color(.50f,.36f,.12f,.97f):new Color(.04f,.12f,.18f,.92f);

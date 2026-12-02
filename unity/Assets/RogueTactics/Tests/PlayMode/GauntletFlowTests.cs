@@ -373,6 +373,50 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator EnemyAppearanceFollowsItsDefinitionAcrossTheBoardAndHud()
+        {
+            var allies=Fixture.Baseline().Units.Where(unit=>!unit.Enemy);
+            var encounter=new EncounterState(5,5,allies.Concat(new[]{
+                new Unit("Y",Role.Enemy,18,6,new GridPosition(2,3)),
+                new Unit("alternate-warden",Role.Enemy,14,5,new GridPosition(3,2),EnemyKind.Hunter,alternateAppearance:true)
+            }),new[]{"B","Y","A","C","alternate-warden","D"});
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                yield return ReopenSavedBattle(null,target,opened=>view=opened,encounter:encounter);
+                void CheckWarden(string id,Color tint,float phase)
+                {
+                    var pawn=GameObject.Find("Fixture "+id);
+                    var animation=pawn.GetComponent<RogueTactics.Presentation.Gfx.HqCreatureAnim>();
+                    Assert.That(animation.Phase,Is.EqualTo(phase),id+" animation phase");
+                    Assert.That(animation.Tint,Is.EqualTo(tint),id+" effect tint");
+                    var marker=pawn.transform.Find("Spirit top/Spirit crown/Warden star/Star heart").GetComponent<Renderer>();
+                    var renderedTint=marker.sharedMaterial.GetColor("_Color");
+                    Assert.That(Vector4.Distance(renderedTint,tint),Is.LessThan(.001f),id+" rendered star");
+                }
+                CheckWarden("Y",HqCreature.WardenGold,0);
+                CheckWarden("alternate-warden",HqCreature.WardenTeal,1.7f);
+                Press(view,"Start");view.RequestInstruction();
+                var deadline=Time.realtimeSinceStartup+15;
+                while(!view.InstructionOpen && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(view.InstructionOpen,Is.True);
+                yield return null;yield return null;
+                var order=view.Field.Find("Discrete actor order");
+                Assert.That(order.Find("Order Y/Actor").GetComponent<Text>().text,Is.EqualTo("金"));
+                Assert.That(order.Find("Order alternate-warden/Actor").GetComponent<Text>().text,Is.EqualTo("碧"));
+                Assert.That(view.Button("DirectEnemyY").GetComponentInChildren<Text>().text,Does.StartWith("金の番兵"));
+                Assert.That(view.Button("DirectEnemyalternate-warden").GetComponentInChildren<Text>().text,Does.StartWith("碧の番兵"));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator BattleCameraSettlesBeforeCoreAndReleasesForExploration()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
@@ -1407,15 +1451,7 @@ namespace RogueTactics.Tests
             var target=new RenderTexture(390,844,24);
             camera.targetTexture=target;
             yield return SceneManager.UnloadSceneAsync(original);
-            var party=Fixture.Baseline().Units.Where(unit=>!unit.Enemy);
-            // R03 geometry, initiative and named enemies.
-            var positions=new[]{new GridPosition(3,1),new GridPosition(2,0),new GridPosition(3,4),new GridPosition(3,0)};
-            var units=party.Select((unit,index)=>new Unit(unit.Id,unit.Role,unit.MaxHp,unit.Attack,positions[index])).Concat(new[]{
-                new Unit("X",Role.Enemy,10,4,new GridPosition(1,3),EnemyKind.Bloom),
-                new Unit("Y",Role.Enemy,12,5,new GridPosition(2,2),EnemyKind.Bloom),
-                new Unit("Z",Role.Enemy,18,6,new GridPosition(4,2),EnemyKind.Moss)
-            });
-            var encounter=new EncounterState(5,5,units,new[]{"B","Z","C","Y","A","X","D"});
+            var encounter=FloorFiveRooms.Build(0,BattleRules.Default); // R03
             foreach(var preference in new[]{Preference.ProtectAnchor,Preference.DirectAttack,Preference.Balanced})
             {
                 var replay=new Replay(encounter,preference);
