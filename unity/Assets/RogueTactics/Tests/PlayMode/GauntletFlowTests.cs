@@ -557,6 +557,55 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator SaveNoticeSurvivesAStorageFailureAndClearsAfterRecovery()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var checkpointPath=Path.Combine(folder,"battle.json");
+            var store=new BattleCheckpointStore(checkpointPath);
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Directory.CreateDirectory(checkpointPath);
+                Assert.That(store.Read(out _),Is.EqualTo(BattleCheckpointReadStatus.Unavailable));
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                var boundary=view.SafeRoot.Find("Boundary").GetComponent<Text>();
+                var readNotice=boundary.text;
+                Press(view,"Start");
+                yield return WaitForFirstAction(view);
+                yield return null;
+                Assert.That(boundary.isActiveAndEnabled,Is.True);
+                var writeNotice=boundary.text;
+                Assert.That(new[]{readNotice,writeNotice},
+                    Is.EqualTo(new[]{"保存を読み込めませんでした","戦闘を保存できませんでした"}),
+                    $"Read notice: {readNotice}; write notice: {writeNotice}");
+
+                Directory.Delete(checkpointPath);
+                BattleCheckpoint saved=null;
+                var deadline=Time.realtimeSinceStartup+12;
+                while(store.Read(out saved)!=BattleCheckpointReadStatus.Loaded && Time.realtimeSinceStartup<deadline)
+                    yield return null;
+                Assert.That(saved,Is.Not.Null);
+                Assert.That(saved.Steps,Is.GreaterThanOrEqualTo(1));
+                Assert.That(boundary.text,Does.Not.Contain("保存"));
+                Press(view,"Play");
+                var expected=new MobileG1Session();
+                expected.RestoreBattle(saved);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                Assert.That(view.Paused,Is.True);
+                Assert.That(view.Session.Replay.State.Step,Is.EqualTo(saved.Steps));
+                Assert.That(view.Session.Replay.Hash(),Is.EqualTo(expected.Replay.Hash()));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DiskCheckpointRestoresPausedHudAndTerminalResult()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

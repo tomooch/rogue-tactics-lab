@@ -311,6 +311,7 @@ namespace RogueTactics.Presentation
                 return;
             }
             ExpeditionSaveError=false;
+            checkpointWarning=null;
             Session=next;
             previousResultEncounter=-1;
             if(Session.FloorNumber>1)SwitchFloor();
@@ -339,6 +340,7 @@ namespace RogueTactics.Presentation
             expeditionAbandoned=true;
             confirmAbandon=false;
             ExpeditionSaveError=false;
+            checkpointWarning=null;
             Refresh();
         }
 
@@ -353,6 +355,7 @@ namespace RogueTactics.Presentation
             }
 
             ExpeditionSaveError=false;
+            checkpointWarning=null;
             expeditionAbandoned=false;
             confirmAbandon=false;
             floorScenery.gameObject.SetActive(false);

@@ -110,6 +110,7 @@ namespace RogueTactics.Presentation
             RestoreBattleOnStartup();
             RefreshPreviousRoomRecord();
             RefreshAutonomousHud();
+            RefreshCheckpointWarning();
         }
         private void Build()
         {
@@ -228,6 +229,7 @@ namespace RogueTactics.Presentation
             TickExploration();
             SyncReferenceModal();
             RefreshGauntletUi();
+            RefreshCheckpointWarning();
             AnimatePoses();AnimateJuice();
         }
         private void BuildStage()
@@ -466,20 +468,36 @@ namespace RogueTactics.Presentation
                 catch(ArgumentException) { }
             }
 
-            SafeRoot.Find("Boundary").GetComponent<Text>().text="保存を読み込めませんでした";
+            SetCheckpointWarning("保存を読み込めませんでした");
+        }
+
+        private string checkpointWarning;
+
+        private void SetCheckpointWarning(string warning)
+        {
+            if(checkpointWarning==warning)return;
+            checkpointWarning=warning;
+            if(warning==null)Refresh();
+            else RefreshCheckpointWarning();
+        }
+
+        private void RefreshCheckpointWarning()
+        {
+            if(checkpointWarning==null || confirmAbandon || ExpeditionSaveError)return;
+            SafeRoot.Find("Boundary").GetComponent<Text>().text=checkpointWarning;
         }
 
         private void SaveSettledBattle()
         {
             if(battleStore==null || expeditionAbandoned || (!Session.Started && Session.FloorNumber==1) || Busy || visualTweenActive)return;
-            if(!battleStore.TryWrite(Session.CaptureBattle(IsExploring?traveller.Capture():null)))
-                SafeRoot.Find("Boundary").GetComponent<Text>().text="戦闘を保存できませんでした";
+            var saved=battleStore.TryWrite(Session.CaptureBattle(IsExploring?traveller.Capture():null));
+            SetCheckpointWarning(saved?null:"戦闘を保存できませんでした");
         }
 
         private void ClearSavedBattle()
         {
-            if(battleStore!=null && !battleStore.TryClear())
-                SafeRoot.Find("Boundary").GetComponent<Text>().text="保存した戦闘を消去できませんでした";
+            if(battleStore==null)return;
+            SetCheckpointWarning(battleStore.TryClear()?null:"保存した戦闘を消去できませんでした");
         }
 
         private void OnApplicationPause(bool paused)
@@ -710,6 +728,7 @@ namespace RogueTactics.Presentation
             RefreshProductHud();
             RefreshFloorUi();
             RefreshRoundIntents();
+            RefreshCheckpointWarning();
         }
         private static string PlanName(ActionKind kind) => kind==ActionKind.Protect?"守護":kind==ActionKind.Attack?"攻撃":kind==ActionKind.Heal?"回復":kind==ActionKind.Move?"移動":kind==ActionKind.Telegraph?"予告":kind==ActionKind.Strike?"範囲攻撃":"待機";
         private void OpenDetails(bool trials)
