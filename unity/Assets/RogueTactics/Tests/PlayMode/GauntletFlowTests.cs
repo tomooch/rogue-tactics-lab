@@ -343,6 +343,42 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator CarriedHealthRestoresForTheConfiguredParty()
+        {
+            var encounter=new EncounterState(5,5,new[]{
+                new Unit("B",Role.Protector,16,4,new GridPosition(2,2)),
+                new Unit("X",Role.Enemy,18,6,new GridPosition(2,3))
+            },new[]{"B","X"});
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var source=new MobileG1Session(encounter);
+            source.LoadEncounter(0,new Dictionary<string,int>{{"B",9}});
+            source.Start("モモの残りHP");
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                yield return ReopenSavedBattle(store,target,opened=>view=opened,encounter:encounter);
+                Assert.That(view.Paused,Is.True);
+                Assert.That(view.Session.Replay.Hash(),Is.EqualTo(source.Replay.Hash()));
+                Assert.That(view.Session.Replay.State.Find("B").Hp,Is.EqualTo(9));
+                // The same data is incomplete for the ordinary four-companion room.
+                yield return ReopenSavedBattle(store,target,opened=>view=opened);
+                Assert.That(view.Session.Started,Is.False);
+                Assert.That(view.Session.Replay.State.Find("B").Hp,Is.EqualTo(16));
+                Assert.That(view.SafeRoot.Find("Boundary").GetComponent<Text>().text,Does.Contain("読み込めません"));
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SingleEncounterDefeatRetriesWithItsOwnCompanion()
         {
             var encounter=new EncounterState(5,5,new[]{

@@ -218,7 +218,7 @@ namespace RogueTactics.Presentation
 
         private static IReadOnlyDictionary<string,int> DecodeHealth(SavedHealth[] health)
         {
-            if(health==null || health.Length!=4 ||
+            if(health==null || health.Length==0 ||
                 health.Any(entry=>entry==null || string.IsNullOrEmpty(entry.actor) || entry.hp<=0))
                 throw new ArgumentException("Invalid saved health");
             return health.ToDictionary(entry=>entry.actor,entry=>entry.hp);

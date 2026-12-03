@@ -171,7 +171,7 @@ namespace RogueTactics.Presentation
             if(checkpoint.FloorStartHealth!=null)
             {
                 // Validate keys and HP bounds against the floor's initial party.
-                EncounterBuilder.Build(Room(0),checkpoint.FloorStartHealth);
+                EncounterBuilder.Build(EncounterCount==1?entryState:Room(0),checkpoint.FloorStartHealth);
                 FloorStartHealth=checkpoint.FloorStartHealth;
             }
 
