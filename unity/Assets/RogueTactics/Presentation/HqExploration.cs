@@ -282,6 +282,7 @@ namespace RogueTactics.Presentation
             traveller.Cancel();traveller=null;
             descending=false;IsExploring=false;TravelSelection=null;selectedFloorMarker.gameObject.SetActive(false);
             Session=next;
+            Prediction.text=next.Prediction;
             SwitchFloor();
             ProjectEncounter(false);
             floorMini.Configure(floorMap,displayedKnown,KnownMapActors());

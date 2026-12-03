@@ -1051,7 +1051,8 @@ namespace RogueTactics.Tests
             var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
             var source=new MobileG1Session();
             source.LoadEncounter(2);
-            source.Start("");
+            const string priorNote="1階の最後はモモが守る";
+            source.Start(priorNote);
             while(source.Replay.State.Outcome==Outcome.Active)source.Advance();
             Assert.That(source.Replay.State.Outcome,Is.EqualTo(Outcome.Victory));
             var map=new FloorMap();
@@ -1081,6 +1082,9 @@ namespace RogueTactics.Tests
                 Press(view,"Balance");
                 Assert.That(view.Session.Preference,Is.EqualTo(Preference.Balanced));
                 Assert.That(store.Read(out var prepared),Is.EqualTo(BattleCheckpointReadStatus.Loaded));
+                Assert.That(view.Prediction.text,Is.Empty);
+                Assert.That(prepared.Prediction,Is.Empty);
+                Assert.That(File.ReadAllText(Path.Combine(folder,"records.json")),Does.Contain(priorNote));
                 Assert.That(prepared.EntryHealth,Is.EqualTo(health));
                 Assert.That(prepared.Started,Is.False);
 
