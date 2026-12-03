@@ -19,14 +19,20 @@ namespace RogueTactics.Presentation
         private void PopEventNumber(BattleEvent e)
         {
             if(e.Amount<=0 || (e.Kind!=EventKind.Damage && e.Kind!=EventKind.Counter && e.Kind!=EventKind.Heal))return;
-            if(!bodies.TryGetValue(e.Target,out var renderer) || !renderer.gameObject.activeInHierarchy)return;
-            var body=ProjectedBody(renderer);var heal=e.Kind==EventKind.Heal;
-            var label=Label(Field,"Event number",(heal?"+":"-")+e.Amount,0,0,110,48,heal?24:28,TextAnchor.MiddleCenter);
+            PopEventNumber(e.Target,e.Kind,e.Amount);
+        }
+
+        private void PopEventNumber(string target,EventKind kind,int amount)
+        {
+            if(amount<=0)return;
+            if(!bodies.TryGetValue(target,out var renderer) || !renderer.gameObject.activeInHierarchy)return;
+            var body=ProjectedBody(renderer);var heal=kind==EventKind.Heal;
+            var label=Label(Field,"Event number",(heal?"+":"-")+amount,0,0,110,48,heal?24:28,TextAnchor.MiddleCenter);
             label.fontStyle=FontStyle.Bold;label.raycastTarget=false;
             // The damage figure was being clipped away by the label's own box; let it draw at any size.
             label.verticalOverflow=VerticalWrapMode.Overflow;label.horizontalOverflow=HorizontalWrapMode.Overflow;
-            var allyHurt=poses.ContainsKey(e.Target);
-            label.color=heal?new Color(.62f,1,.66f):allyHurt?new Color(1,.50f,.42f):e.Kind==EventKind.Counter?new Color(1,.80f,.30f):new Color(1,.95f,.55f);
+            var allyHurt=poses.ContainsKey(target);
+            label.color=heal?new Color(.62f,1,.66f):allyHurt?new Color(1,.50f,.42f):kind==EventKind.Counter?new Color(1,.80f,.30f):new Color(1,.95f,.55f);
             var outline=label.gameObject.AddComponent<Outline>();outline.effectDistance=new Vector2(2.4f,-2.4f);
             var shade=label.gameObject.AddComponent<Shadow>();shade.effectDistance=new Vector2(0,-3.5f);shade.effectColor=new Color(.05f,.05f,.15f,.7f);
             outline.effectColor=heal?new Color(.02f,.22f,.08f,1):new Color(.20f,.03f,.08f,1);
@@ -35,18 +41,18 @@ namespace RogueTactics.Presentation
 
         private void AnimateJuice()
         {
-            var dt=Paused?0:Time.unscaledDeltaTime;
+            var dt=Paused?0:BattlePresentationDelta;
             for(var i=eventNumbers.Count-1;i>=0;i--)
             {
                 var n=eventNumbers[i];n.Age+=dt;var t=n.Age/.95f;
                 if(t>=1 || n.Label==null){if(n.Label!=null)Destroy(n.Label.gameObject);eventNumbers.RemoveAt(i);continue;}
                 // Pop in larger, settle, rise and fade.
-                var pop=t<.10f?Mathf.Lerp(.3f,1.7f,t/.10f):Mathf.Lerp(1.7f,1,Mathf.Clamp01((t-.10f)/.16f));
+                var pop=ReducedMotion?1:t<.10f?Mathf.Lerp(.3f,1.7f,t/.10f):Mathf.Lerp(1.7f,1,Mathf.Clamp01((t-.10f)/.16f));
                 n.Label.rectTransform.anchoredPosition=n.From+Vector2.up*(Mathf.Sin(Mathf.Min(1,t*1.8f)*Mathf.PI*.5f)*34);
                 n.Label.rectTransform.localScale=Vector3.one*pop;
                 var c=n.Label.color;c.a=t>.62f?1-(t-.62f)/.38f:1;n.Label.color=c;
             }
-            foreach(var bar in cardHealth.Values.Concat(hpBars.Values))Lag(bar);
+            foreach(var bar in cardHealth.Values.Concat(hpBars.Values))Lag(bar,dt);
             YieldMapToCast();
             // Later intents flow toward their targets; the next actor's solid arc stays still.
             foreach(var g in roundIntents)if(g.Dashed && g.gameObject.activeInHierarchy){g.DashPhase=Time.unscaledTime*18;g.SetVerticesDirty();}
@@ -64,7 +70,7 @@ namespace RogueTactics.Presentation
         }
         private bool Overlap(RectTransform r,UnityEngine.Rect area)
         {var corners=new Vector3[4];r.GetWorldCorners(corners);var a=(Vector2)Field.InverseTransformPoint(corners[0]);var b=(Vector2)Field.InverseTransformPoint(corners[2]);return UnityEngine.Rect.MinMaxRect(Mathf.Min(a.x,b.x),Mathf.Min(a.y,b.y),Mathf.Max(a.x,b.x),Mathf.Max(a.y,b.y)).Overlaps(area);}
-        private void Lag(Image bar)
+        private void Lag(Image bar,float dt)
         {
             if(bar==null)return;
             if(!healthLag.TryGetValue(bar,out var lag))
@@ -80,8 +86,8 @@ namespace RogueTactics.Presentation
             {
                 // Hold the lost segment briefly so the eye catches it, then drain.
                 var hold=lagHold.TryGetValue(bar,out var h)?h:.35f;
-                if(hold>0)lagHold[bar]=hold-Time.unscaledDeltaTime;
-                else shown=Mathf.MoveTowards(shown,width,Time.unscaledDeltaTime*Mathf.Max(14,(shown-width)*3));
+                if(hold>0)lagHold[bar]=hold-dt;
+                else shown=Mathf.MoveTowards(shown,width,dt*Mathf.Max(14,(shown-width)*3));
             }
             r.sizeDelta=new Vector2(shown,target.sizeDelta.y);
         }

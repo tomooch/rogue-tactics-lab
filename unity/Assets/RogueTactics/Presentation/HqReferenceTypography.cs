@@ -57,12 +57,18 @@ namespace RogueTactics.Presentation
             // The phase tag stays at the top right, under the record button, while the rail sits on the left.
             journey.Find("Phase backing").GetComponent<RectTransform>().anchoredPosition=new Vector2(w-104,36);
             ReferenceText(journeyStatus,w-104,-36,72,24,11,TextAnchor.MiddleRight);journeyStatus.fontStyle=FontStyle.Bold;
-            roster.anchoredPosition=new Vector2(9,-(h-212));roster.sizeDelta=new Vector2(w-18,144);
-            var width=(w-36)/4;
-            for(var i=0;i<4;i++)
+            const float cardBottomInset=68;
+            const float instructionBottom=84;
+            var fullHeight=canvas.GetComponent<RectTransform>().rect.height;
+            var compact=h-cardBottomInset-144-instructionBottom<fullHeight*.55f;
+            var cardHeight=compact?132:144;
+            roster.anchoredPosition=new Vector2(9,-(h-cardBottomInset-cardHeight));roster.sizeDelta=new Vector2(w-18,cardHeight);
+            var width=(w-36)/companionCards.Length;
+            foreach(var look in companionCards)
             {
-                var id=CardOrder[i];var card=cardValues[id].transform.parent.GetComponent<RectTransform>();
-                card.sizeDelta=new Vector2(width,144);
+                var id=look.Id;var setsPolicy=look==policyCompanion;
+                var card=cardValues[id].transform.parent.GetComponent<RectTransform>();
+                card.sizeDelta=new Vector2(width,cardHeight);
                 // Reference card: tall portrait with the role gem in its corner and the name on its lower edge,
                 // then actual HP, a thick bar and the role (or Momo's policy) underneath.
                 var art=card.Find("Approved portrait").GetComponent<RectTransform>();
@@ -70,29 +76,34 @@ namespace RogueTactics.Presentation
                 // Crop approved pixels to the actual display aspect; never stretch a face.
                 var portrait=art.GetComponent<RawImage>();var uvHeight=.43f;
                 var uvWidth=art.rect.width/art.rect.height*portrait.texture.height/portrait.texture.width*uvHeight;
-                var faceCenter=id=="C"?.55f:.51f;
-                portrait.uvRect=new Rect(faceCenter-uvWidth/2,.47f,uvWidth,uvHeight);
+                portrait.uvRect=new Rect(look.FaceCenter-uvWidth/2,.47f,uvWidth,uvHeight);
                 var fade=card.Find("Portrait name fade").GetComponent<RectTransform>();fade.anchoredPosition=new Vector2(4,-68);fade.sizeDelta=new Vector2(width-8,30);
                 var name=card.Find("Name").GetComponent<Text>();
-                ReferenceText(name,6,74,width-13,20,id=="B"?12:13,TextAnchor.MiddleRight);name.fontStyle=FontStyle.Bold;
+                ReferenceText(name,6,74,width-13,20,setsPolicy?12:13,TextAnchor.MiddleRight);name.fontStyle=FontStyle.Bold;
                 var unavailable=dead.Contains(id);
                 var role=card.Find("Core role").GetComponent<RectTransform>();role.gameObject.SetActive(!unavailable);
                 role.anchoredPosition=new Vector2(width-27,-9);role.sizeDelta=new Vector2(18,18);
                 var roleSymbol=role.Find("Role symbol").GetComponent<RectTransform>();roleSymbol.anchoredPosition=Vector2.zero;roleSymbol.sizeDelta=new Vector2(18,18);
-                ReferenceText(cardValues[id],7,95,width-14,20,11,TextAnchor.MiddleLeft);cardValues[id].fontStyle=FontStyle.Bold;
-                var track=card.Find("Health track").GetComponent<RectTransform>();
-                track.anchoredPosition=new Vector2(7,-115);track.sizeDelta=new Vector2(width-14,7);
-                var maxHp=RogueTactics.Core.G1.Fixture.Baseline().Find(id).MaxHp;
+                var maxHp=Session.Replay.State.Find(id).MaxHp;
                 var shownHp=hp.TryGetValue(id,out var displayedHp)?displayedHp:maxHp;
-                cardHealth[id].rectTransform.anchoredPosition=new Vector2(7,-115);
-                cardHealth[id].rectTransform.sizeDelta=new Vector2((width-14)*shownHp/maxHp,7);
+                var healthLabel=cardValues[id];
+                healthLabel.text=compact?$"{shownHp}/{maxHp}":$"HP {shownHp} / {maxHp}";
+                healthLabel.fontStyle=FontStyle.Bold;
+                if(compact)ReferenceText(healthLabel,width-43,95,36,16,11,TextAnchor.MiddleRight);
+                else ReferenceText(healthLabel,7,95,width-14,20,11,TextAnchor.MiddleLeft);
+                var track=card.Find("Health track").GetComponent<RectTransform>();
+                var trackWidth=width-(compact?54:14);
+                track.anchoredPosition=new Vector2(7,compact?-100:-115);track.sizeDelta=new Vector2(trackWidth,7);
+                cardHealth[id].rectTransform.anchoredPosition=track.anchoredPosition;
+                cardHealth[id].rectTransform.sizeDelta=new Vector2(trackWidth*shownHp/maxHp,7);
                 // Low actual HP reads warm; the bar still only mirrors Core health.
                 cardHealth[id].color=shownHp*100<=maxHp*35?new Color(1,.45f,.36f):new Color(.34f,.94f,.49f);
-                ReferenceText(card.Find("Role meaning").GetComponent<Text>(),4,123,id=="B" && !unavailable?width-20:width-8,19,11,TextAnchor.MiddleCenter);
-                if(id=="B")
+                var roleRow=compact?111:123;
+                ReferenceText(card.Find("Role meaning").GetComponent<Text>(),4,roleRow,setsPolicy && !unavailable?width-20:width-8,19,11,TextAnchor.MiddleCenter);
+                if(setsPolicy)
                 {
-                    var policyRow=card.Find("Policy row").GetComponent<RectTransform>();policyRow.anchoredPosition=new Vector2(4,-123);policyRow.sizeDelta=new Vector2(width-8,19);
-                    card.Find("Policy disclosure").GetComponent<RectTransform>().anchoredPosition=new Vector2(width-17,-127);
+                    var policyRow=card.Find("Policy row").GetComponent<RectTransform>();policyRow.anchoredPosition=new Vector2(4,-roleRow);policyRow.sizeDelta=new Vector2(width-8,19);
+                    card.Find("Policy disclosure").GetComponent<RectTransform>().anchoredPosition=new Vector2(width-17,-(roleRow+4));
                 }
             }
             eventCaption.alignment=TextAnchor.MiddleLeft;

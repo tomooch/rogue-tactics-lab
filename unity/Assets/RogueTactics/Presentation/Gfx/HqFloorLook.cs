@@ -244,14 +244,29 @@ namespace RogueTactics.Presentation.Gfx
             return g;
         }
         /// <summary>Slow vertical bobbing for things that float. <see cref="Still"/> stops it (reduced motion, captures).</summary>
-        public void Drift(Transform t,float phase,float speed=1){if(t!=null)drifting.Add((t,t.localPosition,phase,speed));}
+        public void Drift(Transform t,float phase,float speed=1)
+        {
+            if(t==null)return;
+            drifting.Add((t,t.localPosition,phase,speed));
+            t.gameObject.SetActive(!ReducedMotion);
+        }
+        private bool reducedMotion;
+        public bool ReducedMotion
+        {
+            get=>reducedMotion;
+            set
+            {
+                reducedMotion=value;
+                foreach(var (t,_,_,_) in drifting)if(t!=null)t.gameObject.SetActive(!value);
+            }
+        }
         public bool Still{get;set;}
 
         private void LateUpdate()
         {
             if(view==null)return;
             foreach(var t in facing)if(t!=null)t.rotation=Quaternion.LookRotation(view.transform.forward,view.transform.up);
-            if(Still)return;var time=Time.unscaledTime;
+            if(Still || ReducedMotion)return;var time=Time.unscaledTime;
             foreach(var (t,at,phase,speed) in drifting)if(t!=null)t.localPosition=at+Vector3.up*Mathf.Sin(time*.8f*speed+phase)*.12f;
         }
 

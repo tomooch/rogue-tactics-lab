@@ -31,6 +31,36 @@ namespace RogueTactics.Editor
             var result=UnityEditor.BuildPipeline.BuildPlayer(new BuildPlayerOptions{scenes=new[]{ScenePath},locationPathName=Path.GetFullPath("../build/Exploration.app"),target=BuildTarget.StandaloneOSX,options=BuildOptions.Development});
             if(result.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)throw new Exception("Exploration preview build failed");
         }
+        public static void BuildAndroidDevelopmentApk()
+        {
+            var appBundle=EditorUserBuildSettings.buildAppBundle;
+            var exportProject=EditorUserBuildSettings.exportAsGoogleAndroidProject;
+            var customKeystore=PlayerSettings.Android.useCustomKeystore;
+            try
+            {
+                EditorUserBuildSettings.buildAppBundle=false;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
+                PlayerSettings.Android.useCustomKeystore=false;
+                var destination=Path.GetFullPath("../build/RogueTacticsLab-qa.apk");
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes=new[]{ScenePath},
+                    locationPathName=destination,
+                    target=BuildTarget.Android,
+                    options=BuildOptions.Development
+                });
+                if(result.summary.result!=UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                    throw new InvalidOperationException($"Android QA APK build ended with {result.summary.result}");
+                Debug.Log($"ROGUE_ANDROID_QA_APK_COMPLETE {result.summary.totalSize}");
+            }
+            finally
+            {
+                PlayerSettings.Android.useCustomKeystore=customKeystore;
+                EditorUserBuildSettings.exportAsGoogleAndroidProject=exportProject;
+                EditorUserBuildSettings.buildAppBundle=appBundle;
+            }
+        }
         /// <summary>The product flow (exploration) for a physical iPhone. Signing is applied by xcodebuild or by
         /// MobileIosSigning's ROGUE_IOS_* variables, never stored here.</summary>
         public static void ExportIos()
