@@ -294,9 +294,12 @@ namespace RogueTactics.Presentation
             sfx?.Play(Sfx.Cue.UiCorrect);
             SaveSettledBattle();
             SetPendingInstructionReceipt(directedAlly,directedEnemy);
-            captions.Add(HeroName(directedAlly)+"に指示："+HeroName(directedEnemy)+"を狙う（次の1行動）");
+            AddTargetOrderCaption(directedAlly,directedEnemy);
             CancelInstruction();
         }
+        private void AddTargetOrderCaption(string actor,string target)
+            => captions.Add(HeroName(actor)+"に指示："+HeroName(target)+"を狙う（次の1行動）");
+
         private IReadOnlyList<Plan> CurrentVisibleIntents()
         {
             if(!InstructionOpen)return Session.Replay.Intents();

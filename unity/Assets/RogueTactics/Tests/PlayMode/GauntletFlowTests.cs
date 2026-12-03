@@ -815,6 +815,45 @@ namespace RogueTactics.Tests
         }
 
         [UnityTest]
+        public IEnumerator ReopenedJournalKeepsGuardAndOrderInEventSequence()
+        {
+            var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));
+            var store=new BattleCheckpointStore(Path.Combine(folder,"battle.json"));
+            var source=new MobileG1Session();
+            source.Start("");
+            source.Advance();
+            source.Advance();
+            source.TargetOnce("C","X");
+            var target=new RenderTexture(390,844,24);
+            MobileG1View view=null;
+            try
+            {
+                for(var elapsed=0;elapsed<2;elapsed++)
+                {
+                    Assert.That(store.TryWrite(source.CaptureBattle()),Is.True);
+                    yield return ReopenSavedBattle(store,target,opened=>view=opened,true);
+                    Press(view,"Details");
+                    yield return null;
+                    var journal=view.SafeRoot.GetComponentsInChildren<Text>().Single(t=>t.text.Contains("見た出来事")).text;
+                    Assert.That(journal,Does.Contain("守護でダメージ軽減"));
+                    const string order="ガルに指示：金の番兵を狙う（次の1行動）";
+                    Assert.That(journal.Split(new[]{order},System.StringSplitOptions.None).Length,Is.EqualTo(2));
+                    var last=journal.Substring(journal.LastIndexOf('\n')+1);
+                    if(elapsed==0)Assert.That(last,Is.EqualTo(order));
+                    else Assert.That(last,Is.Not.EqualTo(order));
+                    source.Advance();
+                }
+            }
+            finally
+            {
+                if(view!=null)view.gameObject.SetActive(false);
+                if(Camera.main!=null)Camera.main.targetTexture=null;
+                Object.Destroy(target);
+                if(Directory.Exists(folder))Directory.Delete(folder,true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator DiskCheckpointRestoresPausedHudAndTerminalResult()
         {
             var folder=Path.Combine(Path.GetTempPath(),System.Guid.NewGuid().ToString("N"));

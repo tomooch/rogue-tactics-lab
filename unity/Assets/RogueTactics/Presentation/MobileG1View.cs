@@ -537,7 +537,8 @@ namespace RogueTactics.Presentation
             Paused=Session.Started && !terminalSeen;
             Prediction.text=Session.Prediction;
             shownStep=Session.Replay.State.Step;
-            if(!string.IsNullOrEmpty(input?.Actor))
+            var hasTargetOrder=!string.IsNullOrEmpty(input?.Actor);
+            if(hasTargetOrder)
             {
                 SetPendingInstructionReceipt(input.Actor,input.Target);
                 if(directedResult!=null)UpdateInstructionReceipt(directedResult);
@@ -548,14 +549,16 @@ namespace RogueTactics.Presentation
                 displayed.Add(e);
                 if(e.Kind==EventKind.Action)
                 {
+                    if(hasTargetOrder && e.Step==input.At+1)AddTargetOrderCaption(input.Actor,input.Target);
                     shownActor=e.Actor;
                     reaction="";
                 }
                 if(e.Kind==EventKind.Counter)reaction=HeroName(e.Actor)+" 反撃（割込）";
-                if(e.Kind!=EventKind.Action)captions.Add(Describe(e,HeroName));
+                AddEventCaption(e);
                 if(e.Kind==EventKind.Death)dead.Add(e.Target);
             }
 
+            if(hasTargetOrder && shownStep==input.At)AddTargetOrderCaption(input.Actor,input.Target);
             ShowDanger(Session.Replay.State.Telegraphed);
             SetComparisonCamera(CameraPitch);
             // Sample the same fall clip at its landing without playing any past motion or effects.
@@ -668,12 +671,19 @@ namespace RogueTactics.Presentation
                     hp[e.Target]=e.HpAfter;ShowImpactRelation(e);floating.text=HeroName(e.Target)+"  "+(e.Kind==EventKind.Heal?"+":"−")+e.Amount;floating.color=e.Kind==EventKind.Heal?Jade:e.Kind==EventKind.Counter?Gold:new Color(1,.65f,.56f);
                     floatUntil=Time.unscaledTime+1f/ActiveBattlePlaybackRate;
                     actionLink.gameObject.SetActive(!EventMotion);if(!EventMotion)Link(actionLink,positions[e.Actor],positions[e.Target]);
-                    if((e.Tags & EventTags.Guarded)!=0)captions.Add("守護でダメージ軽減");break;
+                    break;
                 case EventKind.Death:if(Session.Replay.State.Find(e.Target)?.Kind==EnemyKind.Guardian)ShowDanger(Array.Empty<GridPosition>());dead.Add(e.Target);actionLink.gameObject.SetActive(false);ghost.gameObject.SetActive(false);if(e.Target==shownGuard?.Actor || e.Target==shownGuard?.Target)ClearShownGuard();hp[e.Target]=0;pawns[e.Target].gameObject.SetActive(false);badges[e.Target].alpha=.45f;break;
             }
-            if(e.Kind!=EventKind.Action)captions.Add(Describe(e,HeroName));
+            AddEventCaption(e);
             if(e.Kind==EventKind.Action && e.Actor==shownGuard?.Actor)ClearShownGuard();
         }
+        private void AddEventCaption(BattleEvent e)
+        {
+            if(e.Kind==EventKind.Action)return;
+            if((e.Tags & EventTags.Guarded)!=0)captions.Add("守護でダメージ軽減");
+            captions.Add(Describe(e,HeroName));
+        }
+
         private void ClearShownGuard()
         {
             shownGuard=null;
